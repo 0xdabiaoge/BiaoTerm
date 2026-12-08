@@ -222,21 +222,16 @@ fn ssh_sample(state: &State, host_id: i64) -> Option<Sample> {
 }
 
 pub fn version() -> u64 {
-    state()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .version
-        .wrapping_add(ssh_versions())
-}
-
-fn ssh_versions() -> u64 {
+    // 必须在同一把锁里算完：`std::sync::Mutex` 不可重入。
+    // 以前先锁着再调 `ssh_versions()`（内部再锁一次）会在主窗口 tick 里把界面线程卡死。
     let state = state().lock().unwrap_or_else(|p| p.into_inner());
-    state
+    let ssh = state
         .ssh
         .values()
         .filter_map(|e| e.monitor.upgrade())
         .map(|m| m.version())
-        .fold(0, u64::wrapping_add)
+        .fold(0, u64::wrapping_add);
+    state.version.wrapping_add(ssh)
 }
 
 static TCP_LOOP: OnceLock<AtomicBool> = OnceLock::new();
@@ -360,6 +355,18 @@ mod tests {
         let h = host(1, Some(9));
         assert!(cell(&h).is_none());
         assert!(!tcp_probe_eligible(&h));
+    }
+
+    #[test]
+    fn version_does_not_deadlock_on_empty_state() {
+        // 回归：主窗口每 500ms tick 都会调 version()；嵌套加锁会卡死 UI。
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = version();
+            let _ = tx.send(());
+        });
+        rx.recv_timeout(Duration::from_secs(2))
+            .expect("version() must return without deadlocking");
     }
 
     #[test]
