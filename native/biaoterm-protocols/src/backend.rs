@@ -5,9 +5,9 @@
 
 use std::sync::mpsc::Sender;
 
-use tokio::sync::{mpsc, watch};
 use biaoterm_session::{RejectReason, SessionBackend, SessionCommand, SessionEvent, WriteOutcome};
 use biaoterm_terminal::Size;
+use tokio::sync::{mpsc, watch};
 
 /// 命令队列容量（和 SSH 会话一致）。
 pub const COMMAND_QUEUE: usize = 256;

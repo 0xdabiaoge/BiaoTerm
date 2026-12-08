@@ -11,13 +11,13 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use tokio::sync::Notify;
 use biaoterm_core::store::Database;
 use biaoterm_core::sync::engine::SyncStatus;
 use biaoterm_core::sync::guard::DeletionDecision;
 use biaoterm_core::sync::onedrive::login::LoginError;
 use biaoterm_core::sync::remote::ConcurrencyMode;
 use biaoterm_core::sync::service::{self, StorageConfig};
+use tokio::sync::Notify;
 
 use super::actions::change_password_with;
 use super::{FailureKind, ensure_github_gist, probe_connection_with, run_sync_with};

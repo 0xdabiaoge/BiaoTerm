@@ -23,8 +23,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
-use minisign::KeyPair;
 use biaoterm_update::{Package, ReleaseManifest, build_latest_json, trusted_comment};
+use minisign::KeyPair;
 
 /// 夹具服务器对一个路径的反应。
 #[derive(Clone)]
@@ -888,9 +888,6 @@ mod linux_chain {
         sign_installer, temp_dir,
     };
     use crate::update::linux::{self as glue, Job, Outcome};
-    use std::cell::RefCell;
-    use std::ffi::OsString;
-    use std::path::{Path, PathBuf};
     use biaoterm_update::linux::{
         CommandOutput, CommandRunner, DebTools, Flavor, LinuxArch, ManualReason, TarLayout,
     };
@@ -898,6 +895,9 @@ mod linux_chain {
         PLATFORM_LINUX_DEB, PLATFORM_LINUX_TAR, PlatformAsset, ReleaseManifest,
         build_latest_json_with_platforms,
     };
+    use std::cell::RefCell;
+    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
 
     /// 清单里的一个 Linux 包：平台 key、文件名、夹具实际提供的字节、签名时用的字节。
     struct Asset<'a> {
@@ -1253,9 +1253,9 @@ mod linux_chain {
     #[cfg(unix)]
     mod tar_gz {
         use super::*;
+        use biaoterm_update::linux::{TarContext, apply_tar_update};
         use std::os::unix::fs::PermissionsExt as _;
         use std::process::Command;
-        use biaoterm_update::linux::{TarContext, apply_tar_update};
 
         /// 做一个 tar.gz：顶层目录里放会报告指定版本的 `biaoterm` 和 `biaoterm-mcp`。
         fn tarball(version: &str) -> Vec<u8> {
@@ -1263,7 +1263,10 @@ mod linux_chain {
             let top = root.join(format!("BiaoTerm-{version}-linux-x86_64"));
             std::fs::create_dir_all(&top).expect("建目录");
             for (name, body) in [
-                ("biaoterm", format!("#!/bin/sh\necho 'BiaoTerm {version}'\n")),
+                (
+                    "biaoterm",
+                    format!("#!/bin/sh\necho 'BiaoTerm {version}'\n"),
+                ),
                 ("biaoterm-mcp", format!("#!/bin/sh\necho 'mcp {version}'\n")),
             ] {
                 let path = top.join(name);
@@ -1288,7 +1291,10 @@ mod linux_chain {
         fn old_install(name: &str, version: &str) -> (tempfile::TempDir, PathBuf) {
             let (guard, dir) = temp_dir(name);
             for (file, body) in [
-                ("biaoterm", format!("#!/bin/sh\necho 'BiaoTerm {version}'\n")),
+                (
+                    "biaoterm",
+                    format!("#!/bin/sh\necho 'BiaoTerm {version}'\n"),
+                ),
                 ("biaoterm-mcp", format!("#!/bin/sh\necho 'mcp {version}'\n")),
             ] {
                 let target = dir.join(file);
@@ -1529,13 +1535,13 @@ mod portable_chain {
     };
     use crate::update::linux::Outcome;
     use crate::update::portable::{self as glue, Job};
-    use std::cell::Cell;
-    use std::path::{Path, PathBuf};
     use biaoterm_update::portable::{PortableError, PortableLayout};
     use biaoterm_update::{
         PLATFORM_LINUX_TAR, PLATFORM_WINDOWS_PORTABLE, PlatformAsset, ReleaseManifest,
         build_latest_json_with_platforms,
     };
+    use std::cell::Cell;
+    use std::path::{Path, PathBuf};
 
     const ZIP_NAME: &str = "BiaoTerm-1.4.0-windows-x64-portable.zip";
 

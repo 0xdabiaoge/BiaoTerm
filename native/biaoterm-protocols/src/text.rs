@@ -4,8 +4,8 @@
 //! 用户键入的 UTF-8 要先转成远端编码再发出去。UTF-8 本身不转换、原样透传：终端的
 //! 解析器自己能处理跨包被切开的多字节字符。
 
-use encoding_rs::{Decoder, Encoder, Encoding};
 use biaoterm_core::model::TextEncoding;
+use encoding_rs::{Decoder, Encoder, Encoding};
 
 /// 选项里的编码对应的 `encoding_rs` 编码。
 pub fn encoding_for(encoding: TextEncoding) -> &'static Encoding {

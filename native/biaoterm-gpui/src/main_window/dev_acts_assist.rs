@@ -19,8 +19,8 @@
 #[cfg(debug_assertions)]
 mod real {
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::terminal_assist::integration::ShellKind;
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::assist_ui::{AssistStep, status_lines};

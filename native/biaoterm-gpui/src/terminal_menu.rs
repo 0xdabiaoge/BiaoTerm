@@ -14,8 +14,8 @@
 use std::rc::Rc;
 
 use ::gpui::{App, ClickEvent, Window};
-use gpui_kit::component::menu::PopupMenu;
 use biaoterm_terminal::MouseMode;
+use gpui_kit::component::menu::PopupMenu;
 
 use crate::app_theme::Tokens;
 use crate::icons::Ico;

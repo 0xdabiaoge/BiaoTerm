@@ -425,7 +425,8 @@ fn file_message(problem: &biaoterm_core::ssh::session_log::LogProblem) -> String
 pub fn finish_session_logs_at_exit() {
     let report = biaoterm_core::ssh::session_log::finish_all(SESSION_LOG_EXIT_WAIT);
     let note = exit_note(&report);
-    let Ok(db) = Database::open(&biaoterm_core::store::db_path(&crate::settings::data_dir())) else {
+    let Ok(db) = Database::open(&biaoterm_core::store::db_path(&crate::settings::data_dir()))
+    else {
         return;
     };
     record_exit_note(&db, &note);

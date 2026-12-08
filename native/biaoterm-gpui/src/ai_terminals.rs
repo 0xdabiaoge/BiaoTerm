@@ -21,13 +21,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use tokio::sync::mpsc;
 use biaoterm_core::ai::bridge::terminal_write::AiWriteSlot;
 use biaoterm_core::ai::pty::TerminalState;
 use biaoterm_core::ai::runs::TerminalRuns;
 use biaoterm_core::ai::terminal::SharedTerminalRing;
 use biaoterm_core::ssh::Connection;
 use biaoterm_session::SessionCommand;
+use tokio::sync::mpsc;
 
 /// 终端登记表自己的文案。
 #[derive(Clone, Copy, Debug)]
@@ -379,8 +379,8 @@ mod tests {
 #[cfg(test)]
 pub mod testing {
     use super::*;
-    use std::sync::atomic::AtomicUsize;
     use biaoterm_core::ai::shell_kind::ShellKind;
+    use std::sync::atomic::AtomicUsize;
 
     pub struct FakeTerminal {
         pub entry: Arc<TermEntry>,

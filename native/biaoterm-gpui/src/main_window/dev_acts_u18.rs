@@ -89,10 +89,10 @@ impl DevFake {
 #[cfg(debug_assertions)]
 mod real {
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::ssh::{
         KillSignal, PROCESSES_MAX_ROWS, ProcMode, ProcSort, ProcSortKey, ProcessesError,
     };
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::dev_script::Outcome;

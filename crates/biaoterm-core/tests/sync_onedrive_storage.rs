@@ -20,11 +20,6 @@ mod mock_microsoft;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fake_browser::FakeBrowser;
-use harness::*;
-use mock_cloud::{MockHttpProxy, MockSocks5};
-use mock_microsoft::{MockMicrosoft, CLIENT_ID};
-use tokio::sync::Notify;
 use biaoterm_core::sync::net::{ProxyScheme, SyncProxy};
 use biaoterm_core::sync::onedrive::graph::{self, OneDriveRaw, FRAGMENT_BYTES, OBJECT_NAME};
 use biaoterm_core::sync::onedrive::login::{login, LoginParams};
@@ -36,6 +31,11 @@ use biaoterm_core::sync::remote::{ConcurrencyMode, ConditionalStore};
 use biaoterm_core::sync::sealer::DpapiSealer;
 use biaoterm_core::sync::storage::{StorageError, SyncStorage};
 use biaoterm_core::sync::SyncError;
+use fake_browser::FakeBrowser;
+use harness::*;
+use mock_cloud::{MockHttpProxy, MockSocks5};
+use mock_microsoft::{MockMicrosoft, CLIENT_ID};
+use tokio::sync::Notify;
 
 type Store<'a> = ConditionalStore<OneDriveRaw<'a>>;
 

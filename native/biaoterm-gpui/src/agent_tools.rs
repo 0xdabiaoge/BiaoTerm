@@ -6,8 +6,8 @@
 //! - `toolGroups.ts`：执行完的调用折叠成一行，等审批的、正在执行的不折叠；
 //! - `ThinkingIndicator.tsx`：「· · · 12秒 · 思考中」什么时候显示、重试提示怎么写。
 
-use serde_json::Value;
 use biaoterm_core::ai::bridge::ExecTargetReport;
+use serde_json::Value;
 
 use crate::i18n::{Msg, t};
 
@@ -1007,7 +1007,10 @@ mod tests {
 
     #[test]
     fn progress_text_flattens_and_truncates_by_characters() {
-        let short = progress_text("biaoterm_run_command", &json!({"command": "ls   -la\n/tmp"}));
+        let short = progress_text(
+            "biaoterm_run_command",
+            &json!({"command": "ls   -la\n/tmp"}),
+        );
         assert_eq!(short, "正在执行：ls -la /tmp");
         let long = "字".repeat(80);
         let text = progress_text("biaoterm_run_command", &json!({ "command": long }));

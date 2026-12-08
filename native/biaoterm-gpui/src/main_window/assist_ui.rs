@@ -7,13 +7,13 @@
 //! 未知的 REPL 或忙碌会话里自动试探。
 
 use ::gpui::{AnyElement, Window};
+use biaoterm_core::terminal_assist::Phase;
+use biaoterm_core::terminal_assist::auto_integration::{Outcome, SkipReason};
+use biaoterm_core::terminal_assist::integration::{CLEANUP_COMMAND, HANDSHAKE_TIMEOUT, ShellKind};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::terminal_assist::Phase;
-use biaoterm_core::terminal_assist::auto_integration::{Outcome, SkipReason};
-use biaoterm_core::terminal_assist::integration::{CLEANUP_COMMAND, HANDSHAKE_TIMEOUT, ShellKind};
 
 use super::MainWindow;
 use super::modal::{ModalKey, modal_key};
@@ -683,10 +683,10 @@ mod tests {
     use super::{AssistMsg, IntegrationError, error_text, status_lines};
     use crate::i18n::Msg as _;
     use crate::terminal_workspace::{AssistView, IntegrationState};
-    use std::time::Instant;
     use biaoterm_core::terminal_assist::Phase;
     use biaoterm_core::terminal_assist::auto_integration::{Outcome, SkipReason};
     use biaoterm_core::terminal_assist::integration::{CLEANUP_COMMAND, ShellKind};
+    use std::time::Instant;
 
     fn view(marks: bool, integration: IntegrationState) -> AssistView {
         AssistView {

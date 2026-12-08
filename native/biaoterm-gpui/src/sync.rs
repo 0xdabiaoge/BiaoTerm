@@ -37,9 +37,6 @@ use crate::i18n::{Msg, t};
 use ::gpui::{
     App, FocusHandle, ScrollHandle, Subscription, Task, Window, WindowBounds, WindowOptions,
 };
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::*;
-use tokio::sync::Notify;
 use biaoterm_core::store::Database;
 use biaoterm_core::sync::apply::{ApplyReport, ChangeCounts};
 use biaoterm_core::sync::conflicts::{self, ConflictView};
@@ -59,6 +56,9 @@ use biaoterm_core::sync::service::{
     SyncContext,
 };
 use biaoterm_core::sync::webdav::WebDavConfig;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
+use tokio::sync::Notify;
 
 /// 同步设置窗口的编号；IME 按窗口 key 管理。
 static NEXT_SYNC: AtomicU64 = AtomicU64::new(1);

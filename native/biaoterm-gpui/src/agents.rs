@@ -16,17 +16,17 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::Duration;
 
 use ::gpui::{App, FocusHandle, Task, Window, WindowBounds, WindowOptions};
+use biaoterm_core::ai::agent::discovery::{self, AgentInstall};
+use biaoterm_core::ai::agent::download::ReleaseInfo;
+use biaoterm_core::ai::bridge::ExecMode;
+use biaoterm_core::ai::history::HistoryStore;
+use biaoterm_core::store::Database;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::ai::agent::discovery::{self, AgentInstall};
-use biaoterm_core::ai::agent::download::ReleaseInfo;
-use biaoterm_core::ai::bridge::ExecMode;
-use biaoterm_core::ai::history::HistoryStore;
-use biaoterm_core::store::Database;
 
 use crate::agent_chat::{
     ExecState, load_exec_mode, mode_setting, mode_switch_needs_confirm, save_exec_mode,

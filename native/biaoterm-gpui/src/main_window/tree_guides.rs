@@ -434,8 +434,8 @@ mod tests {
 
     #[test]
     fn real_visible_rows_get_lines_that_match_the_tree() {
-        use std::collections::BTreeSet;
         use biaoterm_core::model::{AuthMethod, Group, Host, ProxyMode};
+        use std::collections::BTreeSet;
         let mk_host = |id: i64, group: Option<i64>, name: &str| Host {
             protocol: biaoterm_core::model::ProtocolSettings::default(),
             id,

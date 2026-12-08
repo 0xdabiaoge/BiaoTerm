@@ -795,7 +795,8 @@ pub fn has_ssh_keygen() -> bool {
 /// 给 `BridgeHost::remote_fs` 用：在连接上开一条自己的 SFTP 通道（和 `src-tauri` 一样，用完即关）。
 pub fn remote_fs_on(
     connection: &Arc<Connection>,
-) -> biaoterm_core::ssh::BoxFuture<'_, Result<Arc<dyn biaoterm_core::ai::files::RemoteFs>, String>> {
+) -> biaoterm_core::ssh::BoxFuture<'_, Result<Arc<dyn biaoterm_core::ai::files::RemoteFs>, String>>
+{
     Box::pin(async move {
         let channel = biaoterm_core::sftp::SftpChannel::open(connection)
             .await

@@ -24,11 +24,11 @@
 #[cfg(debug_assertions)]
 mod real {
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::model::{
         LocalEcho, Protocol, SerialDataBits, SerialFlowControl, SerialNewline, SerialParity,
         SerialStopBits, TelnetNewline, TextEncoding,
     };
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::dev_script::Outcome;

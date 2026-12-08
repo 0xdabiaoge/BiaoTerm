@@ -13,14 +13,14 @@
 
 use std::sync::{Arc, Mutex, mpsc};
 
+use biaoterm_core::ssh::flow::FlowGate;
+use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
+use biaoterm_terminal::Size;
 use gpui::{
     AppContext as _, Entity, IntoElement, Modifiers, ParentElement, PlatformInput, Render,
     ScrollDelta, ScrollEvent, ScrollSource, Styled, TestAppContext, TouchPhase, WindowHandle, div,
     point, px, size,
 };
-use biaoterm_core::ssh::flow::FlowGate;
-use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
-use biaoterm_terminal::Size;
 
 use super::{Pane, Selection, Tab, TerminalWorkspace};
 use crate::settings_store::AppSettings;

@@ -1643,7 +1643,8 @@ mod tests {
     #[test]
     fn late_mcp_notifications_still_fail_closed() {
         // 卡片里说的顺序：biaoterm 先 ready（gate 放行）→ 别的服务的 starting 通知晚到。
-        let ready = next_mcp_gate(&McpGate::Pending, "biaoterm", "biaoterm", "ready").expect("ready");
+        let ready =
+            next_mcp_gate(&McpGate::Pending, "biaoterm", "biaoterm", "ready").expect("ready");
         assert_eq!(ready, McpGate::Ready);
         let late = next_mcp_gate(&ready, "biaoterm", "late_server", "starting")
             .expect("晚到的通知也要违规");
@@ -1661,7 +1662,8 @@ mod tests {
         // 段头没闭合：扫不出名字（这正是不敢只靠扫配置的原因）。
         let broken = "[mcp_servers\ncommand = 'x'\n";
         let configured = crate::ai::agent::codex::startup::parse_config_toml_mcp_names(broken);
-        let disabled = crate::ai::agent::codex::startup::servers_to_disable(&configured, "biaoterm");
+        let disabled =
+            crate::ai::agent::codex::startup::servers_to_disable(&configured, "biaoterm");
         assert!(disabled.is_empty(), "坏格式扫不出名字（前提）");
 
         let entries = vec![json!({

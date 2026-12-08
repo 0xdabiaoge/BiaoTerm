@@ -6,15 +6,15 @@ use super::gutter::{
 };
 use super::{PANE_PAD, Pane, Tab, TerminalWorkspace};
 use crate::settings_store::AppSettings;
+use biaoterm_core::ssh::flow::FlowGate;
+use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionPump};
+use biaoterm_terminal::GutterRow;
+use biaoterm_terminal::Size;
 use gpui::{
     AppContext as _, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     WindowHandle, div, px, size,
 };
 use std::sync::{Arc, Mutex, mpsc};
-use biaoterm_core::ssh::flow::FlowGate;
-use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionPump};
-use biaoterm_terminal::GutterRow;
-use biaoterm_terminal::Size;
 
 struct Recorder {
     sizes: Arc<Mutex<Vec<Size>>>,

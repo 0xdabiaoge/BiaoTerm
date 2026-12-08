@@ -10,13 +10,13 @@
 //! - 有未保存修改时取消 / Esc：先问一句是否放弃。
 
 use ::gpui::{AnyElement, Entity, SharedString, hsla, px};
+use biaoterm_core::ai::host_memory::MAX_MEMORY_CHARS;
+use biaoterm_core::model::{AuthMethod, Host, IdentityKind, Protocol, ProxyKind, ProxyMode};
+use biaoterm_core::ssh::connection_test::CheckState;
 use gpui_kit::component::input::{InputState, Textarea};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::ai::host_memory::MAX_MEMORY_CHARS;
-use biaoterm_core::model::{AuthMethod, Host, IdentityKind, Protocol, ProxyKind, ProxyMode};
-use biaoterm_core::ssh::connection_test::CheckState;
 
 use super::MainWindow;
 // 主机对话框整个用紧凑版控件（28 高、13px，见 `compact.rs`）：同名同签名，下面的调用不用改；

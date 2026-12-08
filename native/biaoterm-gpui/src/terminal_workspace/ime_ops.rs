@@ -496,11 +496,11 @@ mod gpui_tests {
         App, AppContext as _, Bounds, ElementInputHandler, InputHandler as _, Keystroke,
         TestAppContext, Window, WindowHandle,
     };
-    use std::sync::mpsc::Sender;
-    use std::sync::{Arc, Mutex};
     use biaoterm_core::ssh::flow::FlowGate;
     use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
     use biaoterm_terminal::Size;
+    use std::sync::mpsc::Sender;
+    use std::sync::{Arc, Mutex};
 
     type Writes = Arc<Mutex<Vec<Vec<u8>>>>;
 

@@ -9,6 +9,7 @@ use crate::typography::UiTextXs as _;
 use std::time::Instant;
 
 use ::gpui::{AnyElement, App, Context, ElementId, Entity, Hsla, SharedString, Window, px};
+use biaoterm_core::sync::service::{ConcurrencyRecord, LastResult};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputContentType, InputState};
@@ -16,7 +17,6 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::sync::service::{ConcurrencyRecord, LastResult};
 
 use super::status::format_stamp;
 use super::strength::password_strength;

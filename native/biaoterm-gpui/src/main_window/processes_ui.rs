@@ -18,6 +18,11 @@ use ::gpui::{
     ClipboardItem, MouseButton, SharedString, UniformListScrollHandle, Window, hsla, px,
     uniform_list,
 };
+use biaoterm_core::ssh::processes::view_indices;
+use biaoterm_core::ssh::{
+    KillError, KillSignal, KillVerdict, ProcMode, ProcRisk, ProcRow, ProcSort, ProcSortKey,
+    ProcessReport, ProcessesError, Protection, elapsed_label, kill_verdict, terminate_process,
+};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::switch::Switch;
@@ -25,11 +30,6 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::ssh::processes::view_indices;
-use biaoterm_core::ssh::{
-    KillError, KillSignal, KillVerdict, ProcMode, ProcRisk, ProcRow, ProcSort, ProcSortKey,
-    ProcessReport, ProcessesError, Protection, elapsed_label, kill_verdict, terminate_process,
-};
 
 use super::MainWindow;
 use super::bridge::on_ssh_runtime;
@@ -1981,11 +1981,11 @@ mod tests {
         command_to_copy, failure_notice, percent_label, pid_text, report_hint, rss_label,
         sent_notice, verdict_notice,
     };
-    use std::time::{Duration, Instant};
     use biaoterm_core::ssh::{
         KillError, KillSignal, KillVerdict, ProcMode, ProcRisk, ProcRow, ProcSort, ProcSortKey,
         parse_processes,
     };
+    use std::time::{Duration, Instant};
 
     #[test]
     fn copy_command_uses_the_full_line_and_skips_empty_ones() {

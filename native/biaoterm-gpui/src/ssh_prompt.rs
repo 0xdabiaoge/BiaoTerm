@@ -17,10 +17,10 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use tokio::sync::oneshot;
 use biaoterm_core::ssh::{
     HostKeyDecision, HostKeyInfo, HostKeyStatus, PromptAnswers, PromptRequest,
 };
+use tokio::sync::oneshot;
 
 use crate::i18n::{Msg, t};
 
@@ -360,7 +360,9 @@ impl Msg for PromptMsg {
             Self::UpdateSavedPasswordHint => {
                 "Only updated after this sign-in succeeds; leave it unticked to use it for this connection only."
             }
-            Self::NoticeFromServer => "The prompts below were sent by the server, not by BiaoTerm: ",
+            Self::NoticeFromServer => {
+                "The prompts below were sent by the server, not by BiaoTerm: "
+            }
         }
     }
 }

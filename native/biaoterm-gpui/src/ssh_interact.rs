@@ -9,10 +9,10 @@
 
 use std::sync::Arc;
 
-use tokio::sync::watch;
 use biaoterm_core::ssh::{
     BoxFuture, HopProgress, HostKeyDecision, HostKeyInfo, Interactor, PromptAnswers, PromptRequest,
 };
+use tokio::sync::watch;
 
 use crate::ssh_prompt::{Answer, Ask, Hub, hub};
 

@@ -7,11 +7,11 @@
 //! 正开着的转发按库里最新的规则重开；删除规则 / 删除主机会先停掉对应的转发。
 
 use ::gpui::{Entity, SharedString};
+use biaoterm_core::store::forwards::{ForwardKind, PortForward, PortForwardDraft};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::store::forwards::{ForwardKind, PortForward, PortForwardDraft};
 
 use super::MainWindow;
 use super::modal::{Confirm, ConfirmAction, Modal};

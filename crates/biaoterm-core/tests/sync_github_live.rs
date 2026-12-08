@@ -22,12 +22,12 @@ mod harness;
 #[path = "common/mock_github.rs"]
 mod mock_github;
 
-use harness::*;
 use biaoterm_core::sync::engine::SyncStatus;
 use biaoterm_core::sync::github::{self, GithubConfig, FILE_NAME};
 use biaoterm_core::sync::guard::DeletionDecision;
 use biaoterm_core::sync::net::{ProxyScheme, SyncProxy};
 use biaoterm_core::sync::storage::SyncStorage;
+use harness::*;
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name)

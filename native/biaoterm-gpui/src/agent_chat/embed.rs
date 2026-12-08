@@ -18,6 +18,9 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use ::gpui::{Bounds, ClickEvent, MouseButton, Pixels, canvas, px};
+use biaoterm_core::ai::agent::AgentModelCatalog;
+use biaoterm_core::ai::agent::usage::UsageLevel;
+use biaoterm_core::ai::bridge::ExecMode;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::menu::DropdownMenu as _;
@@ -25,9 +28,6 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::ai::agent::AgentModelCatalog;
-use biaoterm_core::ai::agent::usage::UsageLevel;
-use biaoterm_core::ai::bridge::ExecMode;
 
 use super::composer::{self, ActionKind, ComposerItem, EffortStyle, ModeTone};
 use super::usage_view::{self, MeterView};

@@ -28,10 +28,12 @@ pub(crate) fn open_database() -> Result<Database, biaoterm_core::error::ZeetermE
     let dir = crate::settings::data_dir();
     std::fs::create_dir_all(&dir).map_err(|err| {
         // 前缀已经按界面语言生成，没有稳定 key，原样显示。
-        biaoterm_core::error::ZeetermError::InvalidInput(biaoterm_core::error::Reason::text(format!(
-            "{}{err}",
-            crate::i18n::t(HostDbMsg::CreateDataDirFailedPrefix)
-        )))
+        biaoterm_core::error::ZeetermError::InvalidInput(biaoterm_core::error::Reason::text(
+            format!(
+                "{}{err}",
+                crate::i18n::t(HostDbMsg::CreateDataDirFailedPrefix)
+            ),
+        ))
     })?;
     Database::open(&biaoterm_core::store::db_path(&dir))
 }

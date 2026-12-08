@@ -18,11 +18,11 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 #[cfg(not(windows))]
+use biaoterm_platform_windows::activity::touch;
+#[cfg(not(windows))]
 use gpui::{App, WindowId};
 #[cfg(any(not(windows), test))]
 use gpui::{Modifiers, Pixels, Point};
-#[cfg(not(windows))]
-use biaoterm_platform_windows::activity::touch;
 
 /// 扫描窗口鼠标位置的间隔。
 #[cfg(not(windows))]

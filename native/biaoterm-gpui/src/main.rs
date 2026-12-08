@@ -130,6 +130,7 @@ mod window_frame;
 mod window_state;
 mod x11_glue;
 
+use biaoterm_platform_windows::single_instance::{self, InstanceGuard};
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 use main_window::MainWindow;
@@ -138,7 +139,6 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::Mutex;
 #[cfg(debug_assertions)]
 use terminal_demo::TerminalDemo;
-use biaoterm_platform_windows::single_instance::{self, InstanceGuard};
 
 const INSTANCE_NAME: &str = "BiaoTerm-instance";
 const MAIN_WINDOW_PROP: &str = "BiaoTerm-main";

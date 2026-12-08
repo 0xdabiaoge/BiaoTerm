@@ -8,13 +8,13 @@ use super::assist_tests::{Remote, at_prompt};
 use super::{Pane, PaneState, TerminalWorkspace};
 use crate::i18n::Lang;
 use crate::settings_store::AppSettings;
+use biaoterm_core::ai::pty::{build_clear_prefix, build_wrapped_command};
+use biaoterm_core::terminal_assist::Phase;
 use gpui::{
     AppContext as _, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     WindowHandle, div, px, size,
 };
 use std::sync::Arc;
-use biaoterm_core::ai::pty::{build_clear_prefix, build_wrapped_command};
-use biaoterm_core::terminal_assist::Phase;
 
 const MARKER: &str = "__BIATERM_MARKS0000000000__";
 
@@ -57,7 +57,14 @@ fn marked(pane: &mut Pane) {
 fn the_marks_frame_the_command_in_the_right_order_on_the_screen() {
     let (mut pane, remote) = at_prompt();
     marked(&mut pane);
-    run_ai(&mut pane, &remote, Some("BiaoPilot"), "echo hi", "hi\r\n", 0);
+    run_ai(
+        &mut pane,
+        &remote,
+        Some("BiaoPilot"),
+        "echo hi",
+        "hi\r\n",
+        0,
+    );
     let rows = screen(&pane);
     let at = |needle: &str| {
         rows.iter()
@@ -90,7 +97,14 @@ fn the_marks_frame_the_command_in_the_right_order_on_the_screen() {
 fn without_the_marks_the_screen_is_what_it_was() {
     // 没配文案（设置关着）：和只有合成回显的老样子一样，一个标记字符都没有。
     let (mut pane, remote) = at_prompt();
-    run_ai(&mut pane, &remote, Some("BiaoPilot"), "echo hi", "hi\r\n", 0);
+    run_ai(
+        &mut pane,
+        &remote,
+        Some("BiaoPilot"),
+        "echo hi",
+        "hi\r\n",
+        0,
+    );
     let rows = screen(&pane);
     assert!(
         rows.iter()

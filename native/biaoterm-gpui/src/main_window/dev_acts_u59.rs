@@ -11,8 +11,8 @@
 //! - `u59_assert_hosts:<台数>`：库里一共几台主机。
 
 use ::gpui::Window;
-use gpui_kit::*;
 use biaoterm_core::model::{AuthMethod, HostDraft, ProxyMode};
+use gpui_kit::*;
 
 use super::MainWindow;
 use super::dev_script::Outcome;

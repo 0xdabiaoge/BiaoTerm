@@ -7,11 +7,11 @@ use super::{
 };
 use crate::auto_reconnect::AutoView;
 use crate::settings_store::AppSettings;
+use biaoterm_core::ssh::flow::FlowGate;
+use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
 use gpui::{AppContext as _, TestAppContext, WindowHandle};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
-use biaoterm_core::ssh::flow::FlowGate;
-use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
 
 const SIZE: Size = Size { rows: 10, cols: 50 };
 

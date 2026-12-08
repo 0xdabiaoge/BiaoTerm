@@ -22,11 +22,11 @@ use std::collections::{BTreeMap, VecDeque};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
+use biaoterm_core::sync::remote::content_hash;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
-use biaoterm_core::sync::remote::content_hash;
 
 #[derive(Debug, Clone)]
 pub struct GithubOptions {

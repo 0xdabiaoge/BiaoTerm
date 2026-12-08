@@ -6,9 +6,9 @@
 //! 脚本失败。日志里只写动作名和结果，不写字段内容。
 
 use ::gpui::Window;
-use gpui_kit::*;
 use biaoterm_core::model::{AuthMethod, IdentityKind, ProxyKind, ProxyMode};
 use biaoterm_core::store::forwards::ForwardKind;
+use gpui_kit::*;
 
 use super::MainWindow;
 use super::dev_script::Outcome;

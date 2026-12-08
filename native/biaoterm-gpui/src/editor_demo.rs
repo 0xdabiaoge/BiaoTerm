@@ -6,11 +6,11 @@
 use std::path::PathBuf;
 
 use ::gpui::{FocusHandle, KeyDownEvent};
+use biaoterm_editor::{FileVersion, SaveOutcome, read, save};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Editor, EditorState};
 use gpui_kit::component::*;
 use gpui_kit::*;
-use biaoterm_editor::{FileVersion, SaveOutcome, read, save};
 
 pub struct EditorDemo {
     editor: Entity<EditorState>,

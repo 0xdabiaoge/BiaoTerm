@@ -6,9 +6,9 @@
 //! 每项的结果回来交给状态机，它说“下一项 / 问用户 / 完了”。
 
 use ::gpui::Window;
+use biaoterm_core::sftp::path::file_name;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
-use biaoterm_core::sftp::path::file_name;
 
 use super::dialogs::{
     BrowseState, Dialog, MoveConflict, MoveDialog, MoveReport, NameCheck, validate_name,

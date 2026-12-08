@@ -5,14 +5,14 @@
 use super::assist_ops::IntegrationState;
 use super::assist_tests::{Remote, history_stats, shell_pane_for};
 use super::{Pane, PaneState, WriteOrigin, WriteSource};
-use std::collections::HashSet;
-use std::time::{Duration, Instant};
 use biaoterm_core::ai::shell_kind::LoginShell;
 use biaoterm_core::terminal_assist::KeyClass;
 use biaoterm_core::terminal_assist::auto_integration::{
     ATTEMPT_WINDOW, Outcome, QUIET_BEFORE_SEND, SkipReason,
 };
 use biaoterm_core::terminal_assist::integration::{ShellKind, inject_line};
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
 
 /// 测试里的时钟：连接建立的时刻 + 偏移。
 struct Clock(Instant);

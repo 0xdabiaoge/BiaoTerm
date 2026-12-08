@@ -3,11 +3,11 @@
 //! V2-F3：代理密码留空 = 不改、可以「清除已存密码」；删除前列出还在用它的主机，有就不给删。
 
 use ::gpui::{Entity, SharedString};
+use biaoterm_core::model::{Proxy, ProxyDraft, ProxyKind};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::model::{Proxy, ProxyDraft, ProxyKind};
 
 use super::MainWindow;
 use super::modal::{Confirm, ConfirmAction, Modal};

@@ -270,9 +270,9 @@ mod tests {
         AutoReconnect, AutoView, MAX_ATTEMPTS, Next, Tick, delay_before, is_unexpected_drop,
         needs_human,
     };
-    use std::time::{Duration, Instant};
     use biaoterm_core::error::HostKeyMismatch;
     use biaoterm_core::error::ZeetermError;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn the_schedule_is_3_5_10_20_30_and_then_30_forever() {

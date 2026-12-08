@@ -7,6 +7,8 @@
 use std::ops::Range;
 
 use ::gpui::{ExternalPaths, MouseButton, MouseDownEvent, SharedString, Window, px};
+use biaoterm_core::sftp::path::file_name;
+use biaoterm_core::sftp::transfer::{ConflictAction, Direction, TransferState};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
@@ -16,8 +18,6 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::sftp::path::file_name;
-use biaoterm_core::sftp::transfer::{ConflictAction, Direction, TransferState};
 
 use super::drag::{SftpDrag, SftpDragChip};
 use super::engine::{conflict_compare, state_label};

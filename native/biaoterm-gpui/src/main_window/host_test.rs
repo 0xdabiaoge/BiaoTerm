@@ -14,7 +14,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use ::gpui::{ClipboardItem, Window};
-use gpui_kit::*;
 use biaoterm_core::model::{
     AuthMethod, HostDraft, Protocol, ProtocolSettings, ProxyMode, SerialOptions,
 };
@@ -24,6 +23,7 @@ use biaoterm_core::ssh::connection_test::{
 };
 use biaoterm_core::ssh::{AuthConfig, ChainHop, ProxyConfig};
 use biaoterm_core::store::Database;
+use gpui_kit::*;
 
 use crate::i18n::t;
 

@@ -20,7 +20,6 @@
 #[cfg(debug_assertions)]
 mod real {
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::error::{HostKeyMismatch, ZeetermError};
     use biaoterm_core::ssh::connection_test::{
         CheckState, FailurePhase, FirstByte, HopRole, IdentityState, Interaction, TestOutcome,
@@ -28,6 +27,7 @@ mod real {
         identity_pending_headline, login_interactive_headline, serial_failure, serial_success,
         ssh_success_headline, tcp_success_headline,
     };
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::dev_script::Outcome;

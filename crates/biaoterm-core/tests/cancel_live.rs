@@ -14,11 +14,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::time::{timeout, Instant};
 use biaoterm_core::ssh::{
     AuthConfig, BoxFuture, ConnectParams, Connection, HostKeyDecision, HostKeyInfo, Interactor,
     PromptAnswers, PromptRequest,
 };
+use tokio::time::{timeout, Instant};
 
 use common::{serial, TempKnownHosts, TestServer};
 

@@ -226,7 +226,9 @@ fn uninstall_removes_what_install_wrote_and_never_the_user_data() {
 fn the_build_script_stages_the_same_files_and_rebuilds_the_mcp_bridge() {
     let script = repo_file("native/installer/build.ps1");
     assert!(script.contains(&format!("$productName = '{}'", product::NAME)));
-    assert!(script.contains("@($mainExeName, 'biaoterm-mcp.exe', 'LICENSE', 'NOTICE', 'icon.ico')"));
+    assert!(
+        script.contains("@($mainExeName, 'biaoterm-mcp.exe', 'LICENSE', 'NOTICE', 'icon.ico')")
+    );
     // 安装包里的 NOTICE 是根 NOTICE 和 native/NOTICE 合并的（拼法与 product::combine_notices 一致）。
     assert!(
         script.contains(

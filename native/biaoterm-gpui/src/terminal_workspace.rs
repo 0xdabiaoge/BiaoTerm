@@ -16,6 +16,14 @@ use ::gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollDelta, ScrollEvent, Subscription,
     Task, Window, anchored, canvas, deferred,
 };
+use biaoterm_core::ssh::flow::FlowGate;
+use biaoterm_core::ssh::latency::{self, LatencyMonitor, LatencySnapshot, LatencyViewer};
+use biaoterm_session::{
+    CoreFilter, FRAME_BYTE_BUDGET, FrameScheduler, KeyInput, LoopbackBackend, MouseAction,
+    MouseButton as TerminalMouseButton, MouseInput, PollOutcome, SessionBackend, SessionCommand,
+    SessionDriver, SessionPump, altgr_text, encode_key, encode_mouse,
+};
+use biaoterm_terminal::{MouseMode, NamedColor, Size, Snapshot, TerminalColor};
 use gpui_kit::component::input::{InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::slider::{SliderEvent, SliderState};
@@ -27,14 +35,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
-use biaoterm_core::ssh::flow::FlowGate;
-use biaoterm_core::ssh::latency::{self, LatencyMonitor, LatencySnapshot, LatencyViewer};
-use biaoterm_session::{
-    CoreFilter, FRAME_BYTE_BUDGET, FrameScheduler, KeyInput, LoopbackBackend, MouseAction,
-    MouseButton as TerminalMouseButton, MouseInput, PollOutcome, SessionBackend, SessionCommand,
-    SessionDriver, SessionPump, altgr_text, encode_key, encode_mouse,
-};
-use biaoterm_terminal::{MouseMode, NamedColor, Size, Snapshot, TerminalColor};
 
 use crate::i18n::{Msg, t};
 
@@ -246,9 +246,9 @@ mod wheel_tests;
 
 pub(crate) use assist_ops::{AssistView, IntegrationError, IntegrationState, StopOutcome};
 use assist_ops::{PaneAssist, WriteOrigin, classify_key};
-pub(crate) use suggest_ui::binding_text;
 use biaoterm_core::terminal_assist::suggest::QuickSource;
 use biaoterm_core::terminal_assist::{RejectReason, TrackerContext, WriteOutcome, WriteSource};
+pub(crate) use suggest_ui::binding_text;
 
 /// 窗格的会话状态。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -6942,9 +6942,9 @@ mod pane_tests {
         SessionPump, Size, StatusLevel, StatusLine, StatusNotice, disconnect_notice,
         failure_notice,
     };
+    use biaoterm_session::{SessionEvent, SessionExit};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
-    use biaoterm_session::{SessionEvent, SessionExit};
 
     const SIZE: Size = Size { rows: 12, cols: 60 };
 
@@ -8080,13 +8080,13 @@ mod tab_tests {
 #[cfg(test)]
 mod live_tests {
     use super::{Pane, PaneState, Size};
-    use std::sync::Arc;
-    use std::time::{Duration, Instant};
     use biaoterm_core::model::ProxyKind;
     use biaoterm_core::ssh::{
         AuthConfig, BoxFuture, ChainHop, Connection, HostKeyDecision, HostKeyInfo, Interactor,
         KeySource, KnownHosts, PromptAnswers, PromptRequest, ProxyConfig,
     };
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
     const LIVE: Size = Size {
         rows: 30,
@@ -8637,10 +8637,10 @@ mod blink_tests {
 #[cfg(test)]
 mod protocol_session_tests {
     use super::{Pane, PaneState, Size};
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use biaoterm_core::ssh::flow::FlowGate;
     use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionPump};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// 记录 Break 次数的写端。
     struct BreakCounter(Arc<AtomicUsize>);
@@ -9106,9 +9106,9 @@ mod reply_tests {
         Axis, CoreFilter, FlowGate, Pane, PaneState, SessionBackend, SessionCommand, SessionPump,
         Size, Tab,
     };
+    use biaoterm_session::SessionEvent;
     use std::sync::mpsc::Sender;
     use std::sync::{Arc, Mutex};
-    use biaoterm_session::SessionEvent;
 
     const SIZE: Size = Size { rows: 8, cols: 40 };
 
@@ -9326,9 +9326,9 @@ mod overlay_tests {
         CoreFilter, FlowGate, Pane, PaneState, QuickSpec, SessionBackend, SessionCommand,
         SessionPump, Size, Tab, disconnect_reason, is_reconnect_key,
     };
+    use biaoterm_session::{SessionEvent, SessionExit};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
-    use biaoterm_session::{SessionEvent, SessionExit};
 
     const SIZE: Size = Size { rows: 12, cols: 60 };
 

@@ -1384,7 +1384,10 @@ async fn very_long_tool_output_is_cut_before_it_reaches_the_model() {
     let tool = sent.iter().find(|m| m["role"] == "tool").unwrap();
     assert!(tool["content"].as_str().unwrap().len() < 70 * 1024);
     assert!(
-        tool["content"].as_str().unwrap().contains("[biaoterm exec "),
+        tool["content"]
+            .as_str()
+            .unwrap()
+            .contains("[biaoterm exec "),
         "尾部的执行编号标记还在"
     );
 }

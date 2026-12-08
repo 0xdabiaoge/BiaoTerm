@@ -10,8 +10,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use ::gpui::{ClipboardItem, PathPromptOptions, Window};
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::*;
 use biaoterm_core::sftp::SftpError;
 use biaoterm_core::sftp::archive::{
     ArchiveCaps, ArchiveError, ArchiveFormat, ArchiveProgress, CompressFormat, CompressOutcome,
@@ -22,6 +20,8 @@ use biaoterm_core::sftp::fs::RecursiveDelete;
 use biaoterm_core::sftp::path::file_name;
 use biaoterm_core::sftp::size::{SizeTotals, local_size, remote_size};
 use biaoterm_core::sftp::transfer::Direction;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
 
 use super::archive_ui::{self, BusyKind};
 use super::chmod::{ModeRequest, recursive_chmod};

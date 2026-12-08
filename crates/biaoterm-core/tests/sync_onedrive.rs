@@ -11,11 +11,11 @@ mod mock_cloud;
 #[path = "common/mock_microsoft.rs"]
 mod mock_microsoft;
 
-use mock_microsoft::{MockMicrosoft, CLIENT_ID};
 use biaoterm_core::sync::net::build_client;
 use biaoterm_core::sync::onedrive::oauth::{now_secs, TokenSet, REAUTH_MESSAGE};
 use biaoterm_core::sync::onedrive::tokens::{MemoryTokenStore, TokenManager, TokenStore};
 use biaoterm_core::sync::storage::StorageError;
+use mock_microsoft::{MockMicrosoft, CLIENT_ID};
 
 fn manager<'a>(mock: &MockMicrosoft, store: &'a dyn TokenStore) -> TokenManager<'a> {
     TokenManager::new(

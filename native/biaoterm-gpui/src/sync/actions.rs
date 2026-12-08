@@ -6,10 +6,10 @@
 //! 它和同步、恢复共用一个独占开关——同一时刻只能有一个在改本地 / 云端。
 
 use ::gpui::{AppContext as _, Context, Entity, Window};
-use gpui_kit::component::input::InputState;
 use biaoterm_core::sync::guard::DeletionDecision;
 use biaoterm_core::sync::onedrive::browser::REVOKE_PAGE_URL;
 use biaoterm_core::sync::sealer::SecretSealer;
+use gpui_kit::component::input::InputState;
 
 use super::{
     DpapiSealer, ExclusiveKind, SyncContext, SyncDemo, SyncEvent, SyncInFlight,

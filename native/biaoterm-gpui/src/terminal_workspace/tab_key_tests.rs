@@ -2,15 +2,15 @@
 
 use super::{Pane, Tab, TerminalWorkspace};
 use crate::settings_store::AppSettings;
+use biaoterm_core::ssh::flow::FlowGate;
+use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
+use biaoterm_terminal::Size;
 use gpui::{
     AppContext as _, Entity, FocusHandle, InteractiveElement as _, IntoElement, Keystroke,
     ParentElement as _, Render, Styled as _, TestAppContext, WindowHandle, div, px,
 };
 use gpui_kit::base::Root;
 use std::sync::{Arc, Mutex, mpsc};
-use biaoterm_core::ssh::flow::FlowGate;
-use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
-use biaoterm_terminal::Size;
 
 type Writes = Arc<Mutex<Vec<Vec<u8>>>>;
 struct Recorder(Writes);

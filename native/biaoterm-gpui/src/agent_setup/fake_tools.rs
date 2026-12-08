@@ -9,11 +9,11 @@
 
 use std::time::Duration;
 
+use biaoterm_core::ai::protocol::{EXEC_ID_FIELD, with_exec_marker};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
-use biaoterm_core::ai::protocol::{EXEC_ID_FIELD, with_exec_marker};
 
 /// 连工具桥需要的三样东西：端口、连接层令牌、这个对话的能力密钥。
 #[derive(Clone)]

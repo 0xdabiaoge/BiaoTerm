@@ -24,6 +24,12 @@ use ::gpui::{
     App, ClipboardItem, MouseButton, SharedString, UniformListScrollHandle, Window, px,
     uniform_list,
 };
+use biaoterm_core::ssh::{
+    ConnFilter, ConnRate, ConnectionsError, ConnectionsReport, DisconnectError, Endpoint,
+    KillError, KillSignal, NetConn, NetProto, ProcRisk, ProcRow, ProcessHint, ProcessReport,
+    ProcessesError, SortKey, SortSpec, compute_rates, disconnect_check, disconnect_connection,
+    kill_check, kill_verdict, menu_processes, same_endpoint, terminate_process, view_indices,
+};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::switch::Switch;
@@ -31,12 +37,6 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::ssh::{
-    ConnFilter, ConnRate, ConnectionsError, ConnectionsReport, DisconnectError, Endpoint,
-    KillError, KillSignal, NetConn, NetProto, ProcRisk, ProcRow, ProcessHint, ProcessReport,
-    ProcessesError, SortKey, SortSpec, compute_rates, disconnect_check, disconnect_connection,
-    kill_check, kill_verdict, menu_processes, same_endpoint, terminate_process, view_indices,
-};
 
 use super::MainWindow;
 use super::bridge::on_ssh_runtime;
@@ -2057,11 +2057,11 @@ mod tests {
     };
     use crate::i18n::Msg as _;
     use crate::main_window::processes_ui::{NoticeLevel, Warn};
-    use std::time::{Duration, Instant};
     use biaoterm_core::ssh::{
         ConnFilter, DisconnectError, KillSignal, ProcessHint, SortKey, SortSpec, parse_connections,
         parse_processes,
     };
+    use std::time::{Duration, Instant};
 
     fn loaded() -> ConnectionsDialog {
         let mut dialog = ConnectionsDialog::new(1, "web-1".into(), 1);

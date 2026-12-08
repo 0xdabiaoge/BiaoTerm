@@ -766,7 +766,8 @@ impl MainWindow {
                     .as_deref()
                     .is_some_and(|session| ws.select_terminal(session, cx));
                 if !found
-                    && let Some(host_id) = biaoterm_core::ai::protocol::parse_host_target_id(&target)
+                    && let Some(host_id) =
+                        biaoterm_core::ai::protocol::parse_host_target_id(&target)
                 {
                     ws.select_host_tab(host_id, cx);
                 }

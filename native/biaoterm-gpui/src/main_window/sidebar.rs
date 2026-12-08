@@ -10,6 +10,7 @@ use ::gpui::{
     ClickEvent, DragMoveEvent, HighlightStyle, MouseButton, SharedString, StyledText, WeakEntity,
     px,
 };
+use biaoterm_core::model::Host;
 use gpui_kit::base::SelectableText;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
@@ -17,7 +18,6 @@ use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMen
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::model::Host;
 
 use super::drag::{DragChip, DragGroup, DragHost, DragItem, DropHint, Scope};
 use super::drag_scroll::ScrollArea;
@@ -1611,8 +1611,8 @@ mod tests {
         match_hint, match_ranges,
     };
     use crate::i18n::{Msg as _, t};
-    use std::ops::Range;
     use biaoterm_core::model::{AuthMethod, Host, ProxyMode};
+    use std::ops::Range;
 
     #[test]
     fn the_info_panel_only_shows_when_the_setting_is_on() {

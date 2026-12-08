@@ -33,8 +33,6 @@ use crate::i18n::{Msg, t};
 use ::gpui::{
     App, FocusHandle, ScrollHandle, Subscription, Task, Window, WindowBounds, WindowOptions,
 };
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::*;
 use biaoterm_core::ai::history::now_ms;
 use biaoterm_core::store::Database;
 use biaoterm_core::sync::accounts::{AccountsRestore, SyncAccounts};
@@ -45,6 +43,8 @@ use biaoterm_core::sync::local_extras::LocalExtras;
 use biaoterm_core::sync::offline::{MIN_PASSWORD_CHARS, OfflineImportMode, OfflineImportReport};
 use biaoterm_core::sync::sealer::{DpapiSealer, SecretSealer};
 use biaoterm_core::sync::snapshot::snapshot_local;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
 
 use crate::sync::{ExclusiveKind, SyncInFlight, exclusive_busy_message};
 

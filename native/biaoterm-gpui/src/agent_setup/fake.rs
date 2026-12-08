@@ -27,14 +27,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use futures::future::BoxFuture;
-use serde::Deserialize;
-use tokio::sync::mpsc;
 use biaoterm_core::ai::agent::discovery::{AgentInstall, DiscoverySource, SkippedOlder};
 use biaoterm_core::ai::agent::download::ReleaseInfo;
 use biaoterm_core::ai::agent::{
     AgentConversation, AgentError, AgentEvent, AgentModel, AgentModelCatalog,
 };
+use futures::future::BoxFuture;
+use serde::Deserialize;
+use tokio::sync::mpsc;
 
 use super::AgentKind;
 pub use super::fake_tools::FakeBridge;

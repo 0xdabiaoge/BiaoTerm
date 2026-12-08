@@ -396,8 +396,8 @@ pub(super) fn release_page_url() -> Option<String> {
 mod tests {
     use super::*;
     use crate::i18n::Msg as _;
-    use std::cell::RefCell;
     use biaoterm_update::linux::CommandOutput;
+    use std::cell::RefCell;
 
     struct Scripted {
         calls: RefCell<Vec<Vec<OsString>>>,
@@ -565,7 +565,10 @@ mod tests {
         let writable = Platform::WindowsPortable { writable: true };
         let read_only = Platform::WindowsPortable { writable: false };
         // 免安装版只认 zip 条目，绝不去选安装包；安装版也不会选 zip。
-        assert_eq!(writable.keys(), [biaoterm_update::PLATFORM_WINDOWS_PORTABLE]);
+        assert_eq!(
+            writable.keys(),
+            [biaoterm_update::PLATFORM_WINDOWS_PORTABLE]
+        );
         assert_eq!(read_only.keys(), writable.keys());
         assert!(
             !Platform::Windows

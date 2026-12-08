@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use tokio::runtime::Handle;
-use tokio::sync::watch;
 use biaoterm_core::model::SerialOptions;
 use biaoterm_core::ssh::FlowGate;
 use biaoterm_session::{SessionCommand, SessionEvent};
+use tokio::runtime::Handle;
+use tokio::sync::watch;
 
 use super::os::{CommHandle, IoEvent, ReadOutcome, WriteOutcome};
 use super::params::{SerialError, describe_framing_in, normalize_device_for_os};
@@ -280,9 +280,9 @@ fn io_failure_message(label: &str, error: &std::io::Error, writing: bool) -> Str
 mod tests {
     use super::*;
     use crate::serial::os::test_pipe;
-    use std::time::Instant;
     use biaoterm_core::model::SerialNewline;
     use biaoterm_session::SessionBackend;
+    use std::time::Instant;
 
     const WAIT: Duration = Duration::from_secs(5);
 

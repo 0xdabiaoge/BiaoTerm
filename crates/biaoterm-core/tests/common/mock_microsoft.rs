@@ -31,12 +31,12 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
+use biaoterm_core::sync::onedrive::oauth::Endpoints;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
-use biaoterm_core::sync::onedrive::oauth::Endpoints;
 
 pub const CLIENT_ID: &str = "11111111-2222-3333-4444-555555555555";
 pub const ACCOUNT_NAME: &str = "Test User";

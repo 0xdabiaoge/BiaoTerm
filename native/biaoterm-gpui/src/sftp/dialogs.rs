@@ -7,10 +7,10 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use ::gpui::Subscription;
-use gpui_kit::component::input::InputState;
-use gpui_kit::*;
 use biaoterm_core::sftp::archive::ExtractPlan;
 use biaoterm_core::sftp::local::check_child_name;
+use gpui_kit::component::input::InputState;
+use gpui_kit::*;
 
 use super::menu::Side;
 use super::model::{Entry, EntryKind};

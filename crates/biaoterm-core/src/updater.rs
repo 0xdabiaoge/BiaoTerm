@@ -422,7 +422,8 @@ mod tests {
 
     #[test]
     fn release_page_comes_from_the_github_endpoint() {
-        let endpoint = "https://github.com/0xdabiaoge/BiaoTerm/releases/latest/download/latest.json";
+        let endpoint =
+            "https://github.com/0xdabiaoge/BiaoTerm/releases/latest/download/latest.json";
         assert_eq!(
             release_page_url(endpoint, "0.1.2").as_deref(),
             Some("https://github.com/0xdabiaoge/BiaoTerm/releases/tag/v0.1.2")

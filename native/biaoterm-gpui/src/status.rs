@@ -18,14 +18,14 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use ::gpui::{App, FocusHandle, Task, Window, WindowBounds, WindowOptions};
-use gpui_kit::component::button::Button;
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
 use biaoterm_core::model::Host;
 use biaoterm_core::ssh::BoxFuture;
 use biaoterm_core::ssh::stats::{ServerStats, StatsCollector};
 use biaoterm_core::store::Database;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
 
 use crate::settings::data_dir;
 use crate::ssh_backend::{SshSessionFactory, factory_for_host, runtime};

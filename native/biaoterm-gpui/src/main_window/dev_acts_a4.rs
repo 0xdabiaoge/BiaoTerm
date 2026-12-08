@@ -23,10 +23,10 @@
 #[cfg(debug_assertions)]
 mod real {
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::ai::agent::builtin::config::{
         AiEndpointDraft, EndpointKind, OpenAiOptionsConfig, Tri,
     };
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::ai_endpoint_dialog::{

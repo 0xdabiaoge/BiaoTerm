@@ -17,14 +17,14 @@ use ::gpui::{
     AppContext as _, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent,
     PlatformInput, TestAppContext, WindowHandle, point, px, size,
 };
-use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use biaoterm_core::ssh::flow::FlowGate;
 use biaoterm_core::terminal_assist::suggest::CandidateSource;
 use biaoterm_core::terminal_assist::{Phase, WriteOutcome};
 use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
 use biaoterm_terminal::Size;
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 type Writes = Arc<Mutex<Vec<Vec<u8>>>>;
 

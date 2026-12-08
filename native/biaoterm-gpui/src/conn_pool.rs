@@ -24,10 +24,10 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
+use biaoterm_core::ssh::BoxFuture;
 use tokio::sync::watch;
 use tokio::task::AbortHandle;
 use tokio::time::Instant;
-use biaoterm_core::ssh::BoxFuture;
 
 /// 生产里的巡查间隔：对「到点关闭」的精度够用，一条连接每秒只加锁四次。
 pub const PRODUCTION_POLL: Duration = Duration::from_millis(250);

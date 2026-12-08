@@ -120,10 +120,10 @@ fn run_phase(
 mod tests {
     use super::*;
     use crate::{CoreFilter, SessionDriver, SessionEvent, SessionPump};
-    use std::sync::Arc;
-    use std::sync::mpsc::Sender;
     use biaoterm_core::ssh::flow::FlowGate;
     use biaoterm_terminal::Size;
+    use std::sync::Arc;
+    use std::sync::mpsc::Sender;
 
     const BATCH: usize = 4096;
 

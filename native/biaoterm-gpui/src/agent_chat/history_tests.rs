@@ -11,9 +11,9 @@ use super::{
     tool_history_status,
 };
 use crate::i18n::t;
-use serde_json::json;
 use biaoterm_core::ai::agent::AgentEvent;
 use biaoterm_core::ai::agent::discovery::CLAUDE;
+use serde_json::json;
 
 // ---------------------------------------------------------------------
 // 历史面板：只测纯函数；列表 / 查看 / 删除要读写数据目录，不在这里碰。
@@ -327,7 +327,9 @@ fn tool_history_status_maps_every_card_state() {
 fn history_id_is_allocated_once_and_reset_by_a_new_conversation() {
     let now = 1_700_000_000_000;
     assert_eq!(new_history_id(now, 7), format!("ai-{now}-7"));
-    assert!(biaoterm_core::ai::history::valid_id(&new_history_id(now, 0)));
+    assert!(biaoterm_core::ai::history::valid_id(&new_history_id(
+        now, 0
+    )));
     assert_ne!(
         new_history_id(now, 0),
         new_history_id(now, 1),

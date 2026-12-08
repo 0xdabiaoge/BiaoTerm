@@ -17,10 +17,10 @@
 use std::time::{Duration, Instant};
 
 use ::gpui::{AnyElement, Entity, Window};
+use biaoterm_core::app_lock::REVEAL_WINDOW;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::*;
-use biaoterm_core::app_lock::REVEAL_WINDOW;
 
 use crate::i18n::{Msg, count, t};
 

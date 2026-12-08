@@ -440,9 +440,12 @@ pub async fn connect_trusting(
     addr: SocketAddr,
     dir: &std::path::Path,
 ) -> biaoterm_core::ssh::connection::Connection {
-    biaoterm_core::ssh::connection::Connection::connect_chain(trusting_hops(addr, dir), trust_once())
-        .await
-        .expect("连上本机测试服务器")
+    biaoterm_core::ssh::connection::Connection::connect_chain(
+        trusting_hops(addr, dir),
+        trust_once(),
+    )
+    .await
+    .expect("连上本机测试服务器")
 }
 
 // ---------------------------------------------------------------------------

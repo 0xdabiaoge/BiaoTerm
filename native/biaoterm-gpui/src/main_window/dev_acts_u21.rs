@@ -82,8 +82,8 @@ impl DevFake {
 #[cfg(debug_assertions)]
 mod real {
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::ssh::KillSignal;
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::connections_ui::{RowKey, row_menu};

@@ -4,12 +4,12 @@
 
 use crate::typography::UiTextXs as _;
 use ::gpui::{FocusHandle, Subscription};
+use biaoterm_core::model::{Host, Proxy, ProxyDraft, ProxyKind, ProxyMode};
+use biaoterm_core::store::Database;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::*;
-use biaoterm_core::model::{Host, Proxy, ProxyDraft, ProxyKind, ProxyMode};
-use biaoterm_core::store::Database;
 
 use crate::host_db::open_database;
 use crate::i18n::{Msg, t};

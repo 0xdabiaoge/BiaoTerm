@@ -8,15 +8,15 @@ use super::{
     remote_clipboard_capture_take,
 };
 use crate::settings_store::AppSettings;
+use biaoterm_core::ssh::flow::FlowGate;
+use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
+use biaoterm_terminal::Size;
 use gpui::{
     AppContext as _, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     WindowHandle, div, px, size,
 };
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
-use biaoterm_core::ssh::flow::FlowGate;
-use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
-use biaoterm_terminal::Size;
 
 /// 一条 OSC 52 写请求（选择符 `c`，BEL 结尾）。`text` 只用 ASCII 的 base64 字母表手编，免得为测试引依赖。
 fn osc52(text: &str) -> String {

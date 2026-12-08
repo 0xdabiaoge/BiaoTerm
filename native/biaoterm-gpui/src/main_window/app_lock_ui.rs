@@ -8,13 +8,13 @@
 use std::time::{Duration, Instant};
 
 use ::gpui::{AnyElement, ClickEvent, Entity, Window};
+use biaoterm_core::app_lock::{self, IDLE_CHOICES, LockConfig, LockStatus, OsCheck};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::*;
-use biaoterm_core::app_lock::{self, IDLE_CHOICES, LockConfig, LockStatus, OsCheck};
 
 use super::MainWindow;
 use super::editor_tabs::UnsavedPurpose;
@@ -1546,9 +1546,9 @@ mod tests {
     };
     use crate::app_lock::Job;
     use crate::main_window::modal::{Confirm, ConfirmAction, Modal};
-    use std::time::Duration;
     use biaoterm_core::app_lock::OsCheck;
     use biaoterm_core::app_lock::{LockConfig, LockStatus};
+    use std::time::Duration;
 
     // ---- 锁按钮 ----
 

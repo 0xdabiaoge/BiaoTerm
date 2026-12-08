@@ -395,7 +395,10 @@ async fn file_tools_through_the_bridge_on_a_real_server() {
     println!("手动拒绝：通过（文件未改、没有新备份）");
 
     // ---- 5. 系统路径：在确认那一步拒绝，不碰服务器 ----
-    let system_path = format!("/etc/biaoterm-m34-never-written-{}.conf", std::process::id());
+    let system_path = format!(
+        "/etc/biaoterm-m34-never-written-{}.conf",
+        std::process::id()
+    );
     let blocked = line
         .call(
             "write_file",

@@ -12,14 +12,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ::gpui::{AnyElement, App, AppContext as _, Context, Entity, Window};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::InputState;
-use gpui_kit::component::switch::Switch;
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
-use tokio::sync::Notify;
 use biaoterm_core::sync::backup::BackupInfo;
 use biaoterm_core::sync::backup_targets::{
     self, BackupTarget, MAX_TARGETS, OutcomeStatus, TargetOutcome, provider_label,
@@ -28,6 +20,14 @@ use biaoterm_core::sync::offline::OfflineImportReport;
 use biaoterm_core::sync::onedrive::config::{OneDriveConfig, is_valid_client_id};
 use biaoterm_core::sync::sealer::{DpapiSealer, SecretSealer};
 use biaoterm_core::sync::service::SyncContext;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tokio::sync::Notify;
 
 use super::view::{banner, colored, field, muted, password_field};
 use super::{

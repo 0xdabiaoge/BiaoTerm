@@ -9,10 +9,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use base64::Engine as _;
-use minisign::KeyPair;
 use biaoterm_update::{
     InstallRequest, file_name_from_url, parse_manifest, plan_install, verify_signature,
 };
+use minisign::KeyPair;
 
 fn keypair() -> (KeyPair, String) {
     let kp = KeyPair::generate_unencrypted_keypair().expect("生成测试密钥");

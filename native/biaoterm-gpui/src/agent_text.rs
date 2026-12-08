@@ -4,8 +4,8 @@
 //! 全是不依赖界面的纯函数，方便单测；规则的来源在 0.2.14 的 `ui/src/components/ai`
 //! （`aiHelpers.ts`、`Markdown.tsx`）和 core 的 `external_url`，这里移植或直接复用。
 
-use serde_json::Value;
 use biaoterm_core::external_url::validate_external_url;
+use serde_json::Value;
 
 /// 用户目录在界面上显示成什么：Windows 是 `%USERPROFILE%`，Linux 是 shell 里同样意思的 `~`。
 pub const HOME_PLACEHOLDER: &str = if cfg!(windows) { "%USERPROFILE%" } else { "~" };

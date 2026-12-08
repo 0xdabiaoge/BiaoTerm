@@ -15,9 +15,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::time::{timeout, Instant};
 use biaoterm_core::ssh::flow::HIGH_WATERMARK;
 use biaoterm_core::ssh::{FlowGate, SessionBuffer, ShellEvent, ShellSession};
+use tokio::time::{timeout, Instant};
 
 use common::{serial, TempKnownHosts, TestServer};
 

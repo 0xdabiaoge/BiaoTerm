@@ -7,9 +7,9 @@
 
 use super::*;
 use crate::app_theme::Tokens;
+use biaoterm_terminal::{MAX_SEARCH_MATCHES, SearchMatch};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use biaoterm_terminal::{MAX_SEARCH_MATCHES, SearchMatch};
 
 /// 所有命中的底色 / 文字色。固定色而不跟终端配色走：高亮要在任何配色下都比正文醒目。
 const MATCH_BG: u32 = 0xF2CC60;

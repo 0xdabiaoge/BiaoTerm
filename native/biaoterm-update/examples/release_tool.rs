@@ -33,12 +33,12 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
-use minisign::{KeyPair, PublicKey, SecretKey, SecretKeyBox};
 use biaoterm_update::{
     PLATFORM_LINUX_AARCH64_DEB, PLATFORM_LINUX_AARCH64_TAR, PLATFORM_LINUX_DEB, PLATFORM_LINUX_TAR,
     PLATFORM_WINDOWS_PORTABLE, PlatformAsset, ReleaseManifest, build_latest_json_with_platforms,
     trusted_comment, verify_signature,
 };
+use minisign::{KeyPair, PublicKey, SecretKey, SecretKeyBox};
 
 const PASSWORD_ENV: &str = "BIATERM_UPDATER_KEY_PASSWORD";
 

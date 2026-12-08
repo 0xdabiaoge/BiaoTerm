@@ -8,8 +8,8 @@
 
 use super::*;
 use crate::app_theme::Tokens;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use biaoterm_core::terminal_assist::suggest::{Candidate, CandidateSource};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 
 use super::assist_ops::SuggestView;
 

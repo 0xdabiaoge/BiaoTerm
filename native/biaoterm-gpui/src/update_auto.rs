@@ -132,9 +132,9 @@ pub fn spawn(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::{CHECK_INTERVAL, STARTUP_DELAY, should_announce_found};
-    use std::time::Duration;
     use biaoterm_core::updater::UpdatePrefs;
     use biaoterm_update::Package;
+    use std::time::Duration;
 
     fn package(version: &str) -> Package {
         Package {

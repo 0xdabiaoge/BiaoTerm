@@ -4,10 +4,10 @@
 // 不能 `use super::*`：它会带进 gpui 的 `test` 宏，盖住内置的 `#[test]`（导致展开时无限递归）。
 use super::assist_tests::{Remote, at_prompt, history_stats, run_line, shell_pane};
 use super::{Pane, PaneState, WriteOrigin, WriteSource};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
 use biaoterm_core::terminal_assist::suggest::{CandidateSource, QuickSource};
 use biaoterm_core::terminal_assist::{HandoffKey, KeyClass, Phase, RestrictionKind};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// 测试里的时钟：每次观察都用"起点 + 偏移"，让 80 ms 的稳定时间不依赖真实等待。
 struct Clock(Instant);

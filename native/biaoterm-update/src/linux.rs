@@ -203,7 +203,9 @@ pub fn detect_flavor(exe: &Path, runner: &dyn CommandRunner) -> Flavor {
     }
     let args = [OsString::from("-S"), exe.as_os_str().to_owned()];
     match runner.run(Path::new("dpkg"), &args) {
-        Ok(output) if output.code == Some(0) && dpkg_says_owned_by_biaoterm(&output.stdout, exe) => {
+        Ok(output)
+            if output.code == Some(0) && dpkg_says_owned_by_biaoterm(&output.stdout, exe) =>
+        {
             Flavor::Deb
         }
         _ => Flavor::Tar,

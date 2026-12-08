@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
+use biaoterm_terminal::{RowSnapshot, Snapshot};
 use gpui::{
     Bounds, FontFeatures, FontId, FontStyle, FontWeight, GlyphId, Hsla, IntoElement, Pixels,
     ShapedLine, SharedString, Styled as _, TextAlign, TextRun, canvas, fill, point, px, size,
 };
 use unicode_width::UnicodeWidthChar as _;
-use biaoterm_terminal::{RowSnapshot, Snapshot};
 
 use crate::highlight::Span;
 use crate::links::LinkSpan;

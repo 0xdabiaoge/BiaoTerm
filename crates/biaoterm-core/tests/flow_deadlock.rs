@@ -23,11 +23,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tokio::time::{timeout, Instant};
 use biaoterm_core::ssh::flow::HIGH_WATERMARK;
 use biaoterm_core::ssh::{
     Connection, FlowGate, SessionBuffer, ShellEvent, ShellEventStream, ShellWriter,
 };
+use tokio::time::{timeout, Instant};
 
 use common::{serial, TempKnownHosts, TestServer};
 

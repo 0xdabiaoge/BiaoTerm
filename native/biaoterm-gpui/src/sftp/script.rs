@@ -9,9 +9,9 @@
 #[cfg(debug_assertions)]
 use ::gpui::Window;
 #[cfg(debug_assertions)]
-use gpui_kit::*;
-#[cfg(debug_assertions)]
 use biaoterm_core::sftp::archive::ConflictPolicy;
+#[cfg(debug_assertions)]
+use gpui_kit::*;
 
 use super::SftpDemo;
 #[cfg(debug_assertions)]

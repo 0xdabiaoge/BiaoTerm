@@ -9,12 +9,12 @@ use crate::typography::UiTextXs as _;
 use std::rc::Rc;
 
 use ::gpui::{MouseButton, SharedString, Window, hsla, px};
+use biaoterm_core::sftp::archive::ConflictPolicy;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::*;
 use gpui_kit::*;
-use biaoterm_core::sftp::archive::ConflictPolicy;
 
 use super::archive_ui::conflict_more_text;
 use super::dialogs::{

@@ -19,14 +19,14 @@ use std::time::{Duration, Instant};
 use ::gpui::{
     AnyElement, App, Context, Entity, Image, IntoElement, Render, SharedString, Window, img, px,
 };
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
 use biaoterm_core::app_lock::{
     Backoff, KdfCost, LockConfig, LockStatus, OsCheck, OsVerifier, PasswordRecord, RevealGate,
 };
 use biaoterm_core::store::Database;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
 
 use crate::app_theme::Tokens;
 use crate::i18n::{Msg, t};
@@ -1041,11 +1041,11 @@ mod tests {
         lock_epoch, record_attempt, remaining_wait, reveal_mark_verified,
         reveal_needs_verification, run_job, run_job_with, set_locked, wait_text, wrong_count,
     };
-    use std::time::{Duration, Instant};
     use biaoterm_core::app_lock::{
         HASH_KEY, KdfCost, LOCK_ON_TRAY_KEY, LockConfig, LockStatus, OsCheck,
     };
     use biaoterm_core::store::Database;
+    use std::time::{Duration, Instant};
 
     const CHEAP: KdfCost = KdfCost {
         memory_kib: 8 * 1024,

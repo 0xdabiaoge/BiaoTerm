@@ -6,12 +6,12 @@
 //! 由 `settings_page` 画在整页里，页面上方有类型筛选和搜索框（只过滤列表，不动数据）。
 
 use ::gpui::{ClipboardItem, Entity, PathPromptOptions, SharedString};
+use biaoterm_core::model::{Host, Identity, IdentityKind};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::model::{Host, Identity, IdentityKind};
 
 use super::MainWindow;
 use super::identity_form::{

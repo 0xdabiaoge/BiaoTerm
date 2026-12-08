@@ -47,15 +47,15 @@ use ::gpui::{
     App, ClipboardItem, EventEmitter, FocusHandle, Subscription, Task, Window, WindowBounds,
     WindowOptions,
 };
+use biaoterm_core::sftp::SftpChannel;
+use biaoterm_core::sftp::edit::OwnerMode;
+use biaoterm_core::sftp::edit::text::TextFormat;
+use biaoterm_core::sftp::path::{file_name, normalize};
 use gpui_kit::component::input::{
     EditorState, InputEvent, InputState, Position, RangeDecoration, RangeDecorationCollection,
     RangeDecorationStyle, RopeExt as _,
 };
 use gpui_kit::*;
-use biaoterm_core::sftp::SftpChannel;
-use biaoterm_core::sftp::edit::OwnerMode;
-use biaoterm_core::sftp::edit::text::TextFormat;
-use biaoterm_core::sftp::path::{file_name, normalize};
 
 use crate::install_state::{Registration, WorkKind};
 use crate::ssh_backend::runtime;

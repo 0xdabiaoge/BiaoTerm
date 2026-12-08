@@ -188,7 +188,9 @@ mod tests {
     #[test]
     fn biaoterm_mcp_toml_uses_literal_strings_for_windows_paths() {
         let toml = biaoterm_mcp_toml(&spec());
-        assert!(toml.starts_with("mcp_servers.biaoterm={command='C:\\data\\tools\\biaoterm-mcp.exe'"));
+        assert!(
+            toml.starts_with("mcp_servers.biaoterm={command='C:\\data\\tools\\biaoterm-mcp.exe'")
+        );
         assert!(toml.contains("args=['--flag']"));
         assert!(toml.contains("BIATERM_BRIDGE_PORT='51234'"));
         assert!(

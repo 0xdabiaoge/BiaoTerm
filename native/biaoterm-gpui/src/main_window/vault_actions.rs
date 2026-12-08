@@ -4,10 +4,10 @@
 
 use std::time::Duration;
 
+use biaoterm_core::model::QuickTarget;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::*;
 use gpui_kit::*;
-use biaoterm_core::model::QuickTarget;
 
 use super::GroupSel;
 use super::MainWindow;

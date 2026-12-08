@@ -7,7 +7,6 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use ::gpui::{ExternalPaths, Window};
-use gpui_kit::*;
 use biaoterm_core::sftp::local::download_target;
 use biaoterm_core::sftp::path::file_name;
 use biaoterm_core::sftp::transfer::backend::{
@@ -17,6 +16,7 @@ use biaoterm_core::sftp::transfer::{
     ConflictAction, ConflictResolver, Direction, ProgressReport, TransferEngine, TransferId,
     TransferJob, TransferState,
 };
+use gpui_kit::*;
 
 use super::engine::{
     ConflictPrompt, DropKind, UiConflictResolver, can_pause, classify_dropped_path,

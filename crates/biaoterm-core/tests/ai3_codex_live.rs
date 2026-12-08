@@ -222,7 +222,11 @@ async fn codex_driver_runs_commands_and_cannot_touch_the_local_machine() {
     // 启动状态通知是异步来的，等 biaoterm 就绪。
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
-        if runtime.started_mcp_servers().iter().any(|n| n == "biaoterm") {
+        if runtime
+            .started_mcp_servers()
+            .iter()
+            .any(|n| n == "biaoterm")
+        {
             break;
         }
         assert!(Instant::now() < deadline, "等不到 biaoterm 的启动状态");

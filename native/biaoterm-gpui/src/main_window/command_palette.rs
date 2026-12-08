@@ -2,11 +2,11 @@
 //! 统一模糊搜索已打开的终端标签、主机库、快捷命令、设置与管理分类以及常用窗口操作。
 
 use ::gpui::{AnyElement, Context, SharedString, Window, px};
+use biaoterm_core::model::Host;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::model::Host;
 
 use super::MainWindow;
 use super::modal::Modal;

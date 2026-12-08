@@ -9,6 +9,7 @@ use ::gpui::{
     App, Entity, EntityId, FocusHandle, Subscription, WeakEntity, Window, WindowBounds,
     WindowOptions,
 };
+use biaoterm_terminal::Size;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
@@ -17,7 +18,6 @@ use gpui_kit::*;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use biaoterm_terminal::Size;
 
 use crate::terminal_workspace::{Tab, TerminalWorkspace};
 

@@ -13,9 +13,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use common::{full_live, TempKnownHosts, TestServer};
 use biaoterm_core::ssh::connection::ExecGuard;
 use biaoterm_core::ssh::{BoxFuture, Connection};
+use common::{full_live, TempKnownHosts, TestServer};
 
 /// 前 `valid_checks` 次 `check` 放行，之后按"目标已移出"拒绝。
 ///

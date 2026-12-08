@@ -797,7 +797,9 @@ async fn only_the_newest_backups_of_the_same_file_are_kept() {
     assert!(names
         .iter()
         .any(|n| n == "other.txt.biaoterm-bak-20200101-000000"));
-    assert!(names.iter().any(|n| n == "conf.txt.biaoterm-bak-not-a-time"));
+    assert!(names
+        .iter()
+        .any(|n| n == "conf.txt.biaoterm-bak-not-a-time"));
     assert!(names
         .iter()
         .any(|n| n == "conf.txt.biaoterm-bak-20200101-000000"));

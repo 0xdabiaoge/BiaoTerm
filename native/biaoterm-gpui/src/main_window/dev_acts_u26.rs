@@ -22,8 +22,8 @@ mod real {
     use std::time::Instant;
 
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::app_lock::{KdfCost, LockConfig};
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::app_lock_ui::LockDialogKind;
@@ -215,7 +215,8 @@ mod real {
                 }),
             "lock_tray" => on_off(a).and_then(|on| {
                 let db = this.store.db()?;
-                biaoterm_core::app_lock::save_lock_on_tray(db, on).map_err(|err| err.to_string())?;
+                biaoterm_core::app_lock::save_lock_on_tray(db, on)
+                    .map_err(|err| err.to_string())?;
                 this.reload_lock_config();
                 cx.notify();
                 Ok(Outcome::Done)

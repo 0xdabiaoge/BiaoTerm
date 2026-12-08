@@ -8,13 +8,13 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use serde_json::{Value, json};
-use tokio::net::TcpListener;
 use biaoterm_core::ai::bridge::{AuditEntry, AuditLog, ExecMode, ExecModeProvider};
 use biaoterm_core::ai::files::{FsEntry, FsKind, FsStat, RemoteFs, RenameFailure};
 use biaoterm_core::ssh::BoxFuture;
 use biaoterm_core::store::Database;
 use biaoterm_session::{CoreFilter, SessionDriver};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
 
 use crate::agent_host::{HostTarget, NativeBridgeHost, ToolChannel};
 use crate::agent_setup::fake_tools::{BridgeClient, CallOutcome, FakeBridge};
@@ -656,7 +656,9 @@ async fn the_four_file_tools_work_through_the_bridge() {
     );
     assert_eq!(fs.read("/srv/app.conf").as_deref(), Some("port=8080\n"));
     assert!(
-        fs.names().iter().any(|name| name.contains(".biaoterm-bak-")),
+        fs.names()
+            .iter()
+            .any(|name| name.contains(".biaoterm-bak-")),
         "服务器上要真的有备份文件：{:?}",
         fs.names()
     );

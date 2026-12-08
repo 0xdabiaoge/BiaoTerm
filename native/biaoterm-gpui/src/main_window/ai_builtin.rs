@@ -8,13 +8,13 @@
 
 use crate::typography::UiTextXs as _;
 use ::gpui::{SharedString, Window};
+use biaoterm_core::ai::agent::builtin::config::EndpointKind;
+use biaoterm_core::store::Database;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::ai::agent::builtin::config::EndpointKind;
-use biaoterm_core::store::Database;
 
 use super::MainWindow;
 use super::ai_endpoint_dialog::kind_label;
@@ -757,8 +757,8 @@ mod tests {
 
     #[test]
     fn rows_come_from_the_database_with_the_default_marked_and_the_key_masked() {
-        use std::collections::BTreeMap;
         use biaoterm_core::ai::agent::builtin::config::{AiEndpointDraft, OpenAiOptionsConfig};
+        use std::collections::BTreeMap;
         let db = Database::open_in_memory().expect("内存库");
         let draft = |name: &str, key: Option<&str>| AiEndpointDraft {
             id: None,

@@ -6,6 +6,7 @@
 
 use crate::typography::UiTextXs as _;
 use ::gpui::{KeyDownEvent, SharedString, WeakEntity, px};
+use biaoterm_core::model::{Host, Protocol};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -13,7 +14,6 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::model::{Host, Protocol};
 
 use super::drag::{DragHost, DragItem, DropHint, Scope};
 use super::drag_scroll::ScrollArea;

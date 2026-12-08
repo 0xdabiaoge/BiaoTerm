@@ -15,12 +15,12 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use tokio::sync::Notify;
 use biaoterm_core::sync::net::{ProxyScheme, SyncProxy};
 use biaoterm_core::sync::onedrive::browser::SystemBrowser;
 use biaoterm_core::sync::onedrive::config::is_valid_client_id;
 use biaoterm_core::sync::onedrive::login::{login, LoginParams, LOGIN_TIMEOUT};
 use biaoterm_core::sync::onedrive::oauth::Endpoints;
+use tokio::sync::Notify;
 
 fn proxy_from_env() -> Option<SyncProxy> {
     let raw = std::env::var("BIATERM_TEST_ONEDRIVE_SOCKS5").ok()?;

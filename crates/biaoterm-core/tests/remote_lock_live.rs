@@ -134,8 +134,10 @@ async fn two_connections_to_one_server_share_the_remote_write_lock() {
         .expect("第一个引擎应该走到冲突提问");
 
     // "快速连接"上的传输引擎写同一个路径：必须被拒。
-    let (engine_b, mut events_b) =
-        engine_on(&quick, Arc::new(biaoterm_core::sftp::transfer::OverwriteAll));
+    let (engine_b, mut events_b) = engine_on(
+        &quick,
+        Arc::new(biaoterm_core::sftp::transfer::OverwriteAll),
+    );
     let id_b = engine_b.submit(TransferJob {
         direction: Direction::Upload,
         source: other_source.display().to_string(),

@@ -418,7 +418,6 @@ fn dev_host_from_spec(
 mod tests {
     use std::time::{Duration, Instant};
 
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use biaoterm_core::model::{
         AuthMethod, HostDraft, IdentityDraft, IdentityKind, ProtocolSettings, ProxyMode,
         SerialDataBits,
@@ -428,6 +427,7 @@ mod tests {
         KnownHosts, PromptAnswers, PromptRequest,
     };
     use biaoterm_session::{SessionCommand, SessionEvent};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
 

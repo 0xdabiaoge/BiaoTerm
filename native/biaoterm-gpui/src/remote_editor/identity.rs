@@ -7,9 +7,9 @@
 //!
 //! 这一页只有纯逻辑和文案；界面（提示条、恢复列表）按 [`check`] 的结果决定怎么问。
 
-use serde::{Deserialize, Serialize};
 use biaoterm_core::sftp::SftpChannel;
 use biaoterm_core::ssh::connection::Connection;
+use serde::{Deserialize, Serialize};
 
 /// 一条连接实际连到的服务器。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

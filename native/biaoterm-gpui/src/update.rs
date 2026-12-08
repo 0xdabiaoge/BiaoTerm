@@ -54,10 +54,12 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use ::gpui::{App, FocusHandle, Subscription, Task, Window, WindowBounds, WindowOptions};
+use biaoterm_update::linux::{Flavor, ManualReason};
+use biaoterm_update::{
+    InstallPlan, InstallRequest, Package, UpdateError, plan_install, sha256_hex,
+};
 use gpui_kit::*;
 use tokio::io::AsyncReadExt as _;
-use biaoterm_update::linux::{Flavor, ManualReason};
-use biaoterm_update::{InstallPlan, InstallRequest, Package, UpdateError, plan_install, sha256_hex};
 
 use crate::i18n::{Msg, t};
 use crate::install_state;
@@ -2788,10 +2790,10 @@ mod tests {
         queue_install, quote_args, run_install, settle_download, state_after_check,
         take_pending_install,
     };
-    use std::path::{Path, PathBuf};
-    use std::sync::{Mutex, MutexGuard};
     use biaoterm_update::linux::LinuxArch;
     use biaoterm_update::{InstallPlan, Package, UpdateError};
+    use std::path::{Path, PathBuf};
+    use std::sync::{Mutex, MutexGuard};
 
     /// 待安装队列是进程级全局，这几个用例必须串行，否则「空队列」用例可能
     /// 捡到别的用例刚排进去的计划，真的去启动安装器。

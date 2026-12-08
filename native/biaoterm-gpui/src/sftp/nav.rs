@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use std::sync::{OnceLock, mpsc};
 
 use ::gpui::{KeyDownEvent, Window};
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::*;
 use biaoterm_core::pathnorm::simplify_verbatim;
 use biaoterm_core::sftp::DirEntry;
 use biaoterm_core::sftp::path::{join, normalize};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
 
 use super::engine::resolve_local_path;
 use super::local_listing::{LocalReply, LocalRequest, ScanError, accepts, request_listing};

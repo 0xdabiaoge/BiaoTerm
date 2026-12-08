@@ -223,7 +223,10 @@ fn bash_keeps_a_string_prompt_command_and_a_hook_the_user_added_later() {
         after.contains("echo USER-ADDED"),
         "不覆盖用户期间新加的 hook：{after}"
     );
-    assert!(!after.contains("__biaoterm_pc"), "只移除本次注册的：{after}");
+    assert!(
+        !after.contains("__biaoterm_pc"),
+        "只移除本次注册的：{after}"
+    );
 }
 
 #[test]

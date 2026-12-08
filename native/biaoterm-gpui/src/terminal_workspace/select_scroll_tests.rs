@@ -6,15 +6,15 @@
 
 use super::{Pane, Tab, TerminalWorkspace};
 use crate::settings_store::AppSettings;
+use biaoterm_core::ssh::flow::FlowGate;
+use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
+use biaoterm_terminal::Size;
 use gpui::{
     AppContext as _, Entity, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ParentElement, PlatformInput, Render, Styled, TestAppContext, WindowHandle, div,
     point, px, size,
 };
 use std::sync::{Arc, Mutex, mpsc};
-use biaoterm_core::ssh::flow::FlowGate;
-use biaoterm_session::{CoreFilter, SessionBackend, SessionCommand, SessionEvent, SessionPump};
-use biaoterm_terminal::Size;
 
 struct NoopBackend;
 

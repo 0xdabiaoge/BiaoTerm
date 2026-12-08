@@ -164,7 +164,9 @@ fn png_of(entries: &[(u32, Vec<u8>)], size: u32) -> Result<Vec<u8>> {
 
 fn svg_for(brand: &Path, big_svg: &str, size: u32) -> Result<String> {
     if size <= SMALL_MAX {
-        let path = brand.join("small").join(format!("biaoterm-icon-{size}.svg"));
+        let path = brand
+            .join("small")
+            .join(format!("biaoterm-icon-{size}.svg"));
         Ok(std::fs::read_to_string(path)?)
     } else {
         Ok(big_svg.to_owned())

@@ -13,13 +13,13 @@
 
 use crate::typography::UiTextXs as _;
 use ::gpui::{ClickEvent, Entity, MouseButton, SharedString, Window, px};
+use biaoterm_core::terminal_assist::history::{HistoryHit, HistoryScope};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::terminal_assist::history::{HistoryHit, HistoryScope};
 
 use super::MainWindow;
 use super::side_panel::{COMMAND_HISTORY, PanelContent};

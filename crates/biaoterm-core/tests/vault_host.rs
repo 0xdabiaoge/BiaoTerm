@@ -7,8 +7,8 @@ mod common;
 
 use std::time::Duration;
 
-use std::sync::Arc;
 use biaoterm_core::model::{AuthMethod, HostDraft, IdentityDraft, IdentityKind, ProxyMode};
+use std::sync::Arc;
 
 use biaoterm_core::ssh::{ConnectParams, Connection, NonInteractive, ShellEvent};
 use biaoterm_core::{Database, ZeetermError};

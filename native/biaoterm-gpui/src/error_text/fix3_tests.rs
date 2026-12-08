@@ -240,9 +240,9 @@ fn storage_backend_errors_are_english_and_nested() {
 
 #[test]
 fn host_key_change_names_the_record_and_the_advice_in_english() {
-    use std::path::PathBuf;
     use biaoterm_core::error::{HostKeyMismatch, ZeetermError};
     use biaoterm_core::ssh::known_hosts::StoredIn;
+    use std::path::PathBuf;
 
     let build = |stored_in: StoredIn| {
         ZeetermError::HostKeyChanged(Box::new(HostKeyMismatch {
@@ -273,7 +273,10 @@ fn host_key_change_names_the_record_and_the_advice_in_english() {
     let own = build(StoredIn::Our);
     let en = error_text_in(Lang::En, &own);
     assert_english(&en);
-    assert!(en.contains("recorded in BiaoTerm's own known_hosts"), "{en}");
+    assert!(
+        en.contains("recorded in BiaoTerm's own known_hosts"),
+        "{en}"
+    );
     assert!(en.contains("Clear Saved Fingerprint"), "{en}");
     assert_eq!(error_text_in(Lang::Zh, &own), own.to_string());
 }

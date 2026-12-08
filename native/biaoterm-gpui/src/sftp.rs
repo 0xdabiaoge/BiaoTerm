@@ -38,8 +38,6 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use ::gpui::{App, FocusHandle, Subscription, Task, Window, WindowBounds, WindowOptions};
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::*;
 use biaoterm_core::sftp::archive::{ArchiveCaps, CompressOutcome, ExtractOutcome, ExtractPlan};
 #[cfg(debug_assertions)]
 use biaoterm_core::sftp::path::join;
@@ -51,6 +49,8 @@ use biaoterm_core::sftp::transfer::{
 };
 use biaoterm_core::sftp::{DirEntry, SftpChannel};
 use biaoterm_core::store::Database;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
 
 use crate::error_text::error_text;
 use crate::i18n::{Msg, t};

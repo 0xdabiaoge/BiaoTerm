@@ -12,14 +12,14 @@
 use std::sync::Arc;
 
 use ::gpui::{SharedString, Window};
+use biaoterm_core::ai::agent::builtin::config::EndpointKind;
+use biaoterm_core::ai::agent::builtin::tokenway::endpoint::PRESET_PASTED;
+use biaoterm_core::ai::agent::builtin::tokenway::{AUTHORIZE_TIMEOUT, ConnectError, Stage};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tokio::sync::Notify;
-use biaoterm_core::ai::agent::builtin::config::EndpointKind;
-use biaoterm_core::ai::agent::builtin::tokenway::endpoint::PRESET_PASTED;
-use biaoterm_core::ai::agent::builtin::tokenway::{AUTHORIZE_TIMEOUT, ConnectError, Stage};
 
 use super::MainWindow;
 use super::modal::{Confirm, ConfirmAction, Modal};
@@ -662,7 +662,9 @@ impl MainWindow {
         if self.nav.view == super::MainView::Settings {
             for row in &self.ai_builtin.rows {
                 if row.preset_id.as_deref()
-                    == Some(biaoterm_core::ai::agent::builtin::tokenway::endpoint::PRESET_AUTHORIZED)
+                    == Some(
+                        biaoterm_core::ai::agent::builtin::tokenway::endpoint::PRESET_AUTHORIZED,
+                    )
                 {
                     tokenway::balance_poll(row.id);
                 }

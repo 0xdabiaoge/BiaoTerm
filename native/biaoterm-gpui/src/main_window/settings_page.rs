@@ -2599,7 +2599,9 @@ fn pref_switch(
 fn system_proxy_now() -> SystemProxy {
     match crate::dev_hooks::var("BIATERM_FAKE_SYSTEM_PROXY").as_deref() {
         Some("none") => SystemProxy::None,
-        Some(server) => biaoterm_core::sync::app_proxy::parse_system_proxy(true, Some(server), None),
+        Some(server) => {
+            biaoterm_core::sync::app_proxy::parse_system_proxy(true, Some(server), None)
+        }
         None => biaoterm_core::sync::app_proxy::read_system_proxy(),
     }
 }

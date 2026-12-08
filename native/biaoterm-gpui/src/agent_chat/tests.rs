@@ -20,12 +20,12 @@ use crate::agent_setup::AgentKind;
 use crate::agent_text::{BODY_PREVIEW_CHARS, DIFF_FOLD_LIMIT, fold_diff};
 use crate::agent_tools::{self, ToolRow};
 use crate::i18n::t;
-use serde_json::json;
 use biaoterm_core::ai::agent::{AgentEvent, AgentModel, AgentModelCatalog};
 use biaoterm_core::ai::bridge::{ApprovalRequest, ExecTargetReport};
 use biaoterm_core::ai::protocol::host_target_id;
 use biaoterm_core::ai::safety::DangerLevel;
 use biaoterm_core::store::Database;
+use serde_json::json;
 
 pub(super) fn started() -> ChatState {
     let mut state = ChatState::default();

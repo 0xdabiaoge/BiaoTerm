@@ -13,10 +13,6 @@ mod mock_microsoft;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fake_browser::FakeBrowser;
-use harness::*;
-use mock_microsoft::{MockMicrosoft, ACCOUNT_NAME, CLIENT_ID};
-use tokio::sync::Notify;
 use biaoterm_core::sync::engine::SyncStatus;
 use biaoterm_core::sync::guard::DeletionDecision;
 use biaoterm_core::sync::onedrive::login::LoginError;
@@ -27,6 +23,10 @@ use biaoterm_core::sync::sealer::DpapiSealer;
 use biaoterm_core::sync::service::{self, StorageConfig, SyncContext};
 use biaoterm_core::sync::webdav::WebDavConfig;
 use biaoterm_core::sync::SyncError;
+use fake_browser::FakeBrowser;
+use harness::*;
+use mock_microsoft::{MockMicrosoft, ACCOUNT_NAME, CLIENT_ID};
+use tokio::sync::Notify;
 
 fn context<'a>(machine: &'a Machine, endpoints: &Endpoints) -> SyncContext<'a> {
     SyncContext {

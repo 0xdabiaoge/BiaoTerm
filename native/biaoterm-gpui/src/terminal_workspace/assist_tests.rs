@@ -6,13 +6,13 @@ use super::{
     CoreFilter, FlowGate, NullBackend, Pane, PaneState, QuickSpec, RejectReason, SessionBackend,
     SessionCommand, SessionPump, Size, WriteOrigin, WriteOutcome, WriteSource,
 };
-use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use biaoterm_core::terminal_assist::{
     DesyncReason, HandoffKey, InputOrigin, KeyClass, Phase, RestrictionKind, TrackerEvent,
 };
 use biaoterm_session::SessionEvent;
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub(super) const SIZE: Size = Size { rows: 6, cols: 40 };
 

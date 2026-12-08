@@ -16,11 +16,11 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use serde_json::{Value, json};
 use biaoterm_core::ai::agent::builtin::provider::{
     ByteStream, HttpRequest, HttpResponse, Transport, TransportError,
 };
 use biaoterm_core::ssh::BoxFuture;
+use serde_json::{Value, json};
 
 /// 调试版里设了 `BIATERM_BUILTIN_FAKE` 才有；release 里恒为 `None`。
 pub fn transport() -> Option<Arc<dyn Transport>> {

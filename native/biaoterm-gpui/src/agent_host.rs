@@ -3225,8 +3225,6 @@ mod tests {
         use crate::agent_setup::tokenway::{
             BalanceBook, BalanceProblem, ConnectDeps, finish_connect, run_connect,
         };
-        use std::time::Instant;
-        use tokio::sync::Notify;
         use biaoterm_core::ai::agent::builtin::provider::ReqwestTransport;
         use biaoterm_core::ai::agent::builtin::tokenway::api::{
             ChatFailureAction, classify_chat_failure, fetch_status,
@@ -3234,6 +3232,8 @@ mod tests {
         use biaoterm_core::ai::agent::builtin::tokenway::endpoint::disconnect;
         use biaoterm_core::ai::agent::builtin::tokenway::fake::{FakeBrowser, FakeTokenway};
         use biaoterm_core::ai::agent::builtin::tokenway::{ApiErrorKind, UrlPolicy};
+        use std::time::Instant;
+        use tokio::sync::Notify;
 
         let fake = FakeTokenway::start().await.expect("假 Tokenway");
         let preset = fake.preset();
@@ -3762,7 +3762,8 @@ mod tests {
             };
             let Some(mcp) = find_biaoterm_mcp() else {
                 return Err(
-                    "条件缺失：找不到 biaoterm-mcp.exe（先 cargo build -p biaoterm-mcp）".to_owned(),
+                    "条件缺失：找不到 biaoterm-mcp.exe（先 cargo build -p biaoterm-mcp）"
+                        .to_owned(),
                 );
             };
             let hub = AgentHub::with_parts(
@@ -3839,7 +3840,8 @@ mod tests {
                 .map_err(|err| format!("复制登录文件失败：{err}"))?;
             let Some(mcp) = find_biaoterm_mcp() else {
                 return Err(
-                    "条件缺失：找不到 biaoterm-mcp.exe（先 cargo build -p biaoterm-mcp）".to_owned(),
+                    "条件缺失：找不到 biaoterm-mcp.exe（先 cargo build -p biaoterm-mcp）"
+                        .to_owned(),
                 );
             };
             let hub = AgentHub::with_parts(

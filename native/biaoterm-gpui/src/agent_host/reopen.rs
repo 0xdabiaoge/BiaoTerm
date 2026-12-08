@@ -14,9 +14,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use tokio::sync::mpsc;
 use biaoterm_core::ai::agent::{AgentConversation, AgentError, AgentEvent, AgentModelCatalog};
 use biaoterm_core::ssh::BoxFuture;
+use tokio::sync::mpsc;
 
 use super::AgentHostMsg;
 use crate::i18n::t;

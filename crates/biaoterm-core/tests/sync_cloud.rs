@@ -15,7 +15,6 @@ mod mock_cloud;
 
 use harness::*;
 
-use mock_cloud::{Behavior, Kind, MockCloud, MockHttpProxy, MockSocks5, S3Conditional};
 use biaoterm_core::model::{ProxyDraft, ProxyKind};
 use biaoterm_core::sync::engine::SyncStatus;
 use biaoterm_core::sync::net::{ProxyScheme, SyncProxy};
@@ -23,6 +22,7 @@ use biaoterm_core::sync::remote::{ConcurrencyMode, ConnectionProbe};
 use biaoterm_core::sync::s3::{self, S3Config};
 use biaoterm_core::sync::sealer::DpapiSealer;
 use biaoterm_core::sync::webdav::{self, WebDavConfig, WebDavRaw};
+use mock_cloud::{Behavior, Kind, MockCloud, MockHttpProxy, MockSocks5, S3Conditional};
 
 const DAV_USER: &str = "alice";
 const DAV_PASSWORD: &str = "dav-test-password";

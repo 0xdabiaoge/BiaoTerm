@@ -13,13 +13,13 @@ use biaoterm_core::ai::agent::builtin::config::AiEndpoint;
 use biaoterm_core::ai::agent::builtin::{BuiltinSignal, FailureInfo};
 use biaoterm_core::ai::agent::usage::ContextUsage;
 
+use biaoterm_core::ai::agent::builtin::tokenway::endpoint::is_authorized_token;
+use biaoterm_core::ai::agent::builtin::tokenway::{ChatFailureAction, classify_chat_failure};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::ai::agent::builtin::tokenway::endpoint::is_authorized_token;
-use biaoterm_core::ai::agent::builtin::tokenway::{ChatFailureAction, classify_chat_failure};
 
 use crate::app_theme::Tokens;
 

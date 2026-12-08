@@ -15,9 +15,6 @@ mod mock_github;
 
 use std::sync::Mutex;
 
-use harness::*;
-use mock_cloud::{MockHttpProxy, MockSocks5};
-use mock_github::{GithubOptions, MockGithub, RateSpec};
 use biaoterm_core::sync::engine::SyncStatus;
 use biaoterm_core::sync::github::{self, GithubConfig, FILE_NAME, GIST_DESCRIPTION, PLACEHOLDER};
 use biaoterm_core::sync::guard::DeletionDecision;
@@ -27,6 +24,9 @@ use biaoterm_core::sync::service::{self, StorageConfig, SyncContext};
 use biaoterm_core::sync::snapshot::snapshot_local;
 use biaoterm_core::sync::storage::{StorageError, SyncStorage};
 use biaoterm_core::sync::SyncError;
+use harness::*;
+use mock_cloud::{MockHttpProxy, MockSocks5};
+use mock_github::{GithubOptions, MockGithub, RateSpec};
 
 const TOKEN: &str = "ghp_FAKEmocktoken_not_a_real_token_0123456789";
 const LOGIN: &str = "demo-user";

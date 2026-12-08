@@ -20,12 +20,6 @@ mod mock_microsoft;
 
 use std::time::Duration;
 
-use fake_browser::FakeBrowser;
-use harness::*;
-use mock_cloud::{Behavior, Kind, MockCloud, S3Conditional};
-use mock_github::{GithubOptions, MockGithub};
-use mock_microsoft::{MockMicrosoft, CLIENT_ID};
-use tokio::sync::Notify;
 use biaoterm_core::sync::backup_targets::{
     self, add_target, load_targets, OutcomeStatus, TargetOutcome, OBJECT_NAME,
 };
@@ -42,6 +36,12 @@ use biaoterm_core::sync::service::{self, StorageConfig, SyncContext};
 use biaoterm_core::sync::storage::SyncStorage;
 use biaoterm_core::sync::webdav::{self, WebDavConfig};
 use biaoterm_core::sync::{SyncError, SyncSnapshot};
+use fake_browser::FakeBrowser;
+use harness::*;
+use mock_cloud::{Behavior, Kind, MockCloud, S3Conditional};
+use mock_github::{GithubOptions, MockGithub};
+use mock_microsoft::{MockMicrosoft, CLIENT_ID};
+use tokio::sync::Notify;
 
 const DAV_USER: &str = "alice";
 const DAV_PASSWORD: &str = "dav-test-password";

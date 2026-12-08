@@ -2,11 +2,11 @@
 //! 设置与管理页在 `settings_page`。
 
 use ::gpui::{Entity, MouseButton, SharedString, px};
+use biaoterm_core::model::Host;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::model::Host;
 
 use super::MainWindow;
 use super::host_tree::{compare_names, host_matches};

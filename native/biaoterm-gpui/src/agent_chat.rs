@@ -31,15 +31,6 @@ use ::gpui::{
     App, ClickEvent, ClipboardItem, EventEmitter, FocusHandle, ImageSource, MouseButton, Resource,
     ScrollHandle, Subscription, Task, Window, WindowBounds, WindowOptions, anchored, deferred,
 };
-use gpui_kit::base::SelectableText;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
-use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
-use gpui_kit::component::text::{SelectionFormat, TextView};
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
-use serde_json::{Value, json};
 use biaoterm_core::ai::agent::builtin::FailureInfo;
 use biaoterm_core::ai::agent::usage::ContextUsage;
 use biaoterm_core::ai::agent::{AgentEvent, AgentModelCatalog};
@@ -51,6 +42,15 @@ use biaoterm_core::ai::history::{
 };
 use biaoterm_core::ai::safety::DangerLevel;
 use biaoterm_core::store::Database;
+use gpui_kit::base::SelectableText;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
+use gpui_kit::component::text::{SelectionFormat, TextView};
+use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde_json::{Value, json};
 
 use crate::agent_host::{
     AgentSession, HostTarget, load_endpoint, send_unless_cancelled, start_agent,

@@ -212,7 +212,10 @@ fn anything_dpkg_does_not_vouch_for_is_treated_as_a_tar_install() {
     assert_eq!(detect_flavor(usr, &missing), Flavor::Tar);
     // 属于别的包。
     assert_eq!(
-        detect_flavor(usr, &owned_by("something-else", "/usr/lib/biaoterm/biaoterm")),
+        detect_flavor(
+            usr,
+            &owned_by("something-else", "/usr/lib/biaoterm/biaoterm")
+        ),
         Flavor::Tar
     );
     // 路径对不上（dpkg 的模糊匹配给了别的文件）。
@@ -492,8 +495,9 @@ fn an_apt_failure_is_an_error_with_the_tail_of_its_output() {
 
 #[test]
 fn the_manual_command_quotes_paths_for_the_shell() {
-    let plain =
-        Path::new("/home/u/.local/share/BiaoTerm/update-cache/ab12/BiaoTerm-2.0.0-linux-x86_64.deb");
+    let plain = Path::new(
+        "/home/u/.local/share/BiaoTerm/update-cache/ab12/BiaoTerm-2.0.0-linux-x86_64.deb",
+    );
     assert_eq!(
         manual_deb_command(plain),
         format!("sudo apt install {}", plain.display())

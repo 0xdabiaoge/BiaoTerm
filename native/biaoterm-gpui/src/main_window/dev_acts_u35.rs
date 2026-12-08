@@ -16,8 +16,8 @@ mod real {
     use std::time::Instant;
 
     use ::gpui::Window;
-    use gpui_kit::*;
     use biaoterm_core::app_lock::LockConfig;
+    use gpui_kit::*;
 
     use super::super::MainWindow;
     use super::super::dev_script::Outcome;

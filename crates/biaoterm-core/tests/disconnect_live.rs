@@ -17,13 +17,13 @@ mod common;
 use std::sync::Arc;
 use std::time::Duration;
 
+use biaoterm_core::ssh::{
+    AuthConfig, ChainHop, Connection, HostKeyDecision, PromptKind, ShellEvent, ShellSession,
+};
 use tokio::io::copy_bidirectional;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::time::{timeout, Instant};
-use biaoterm_core::ssh::{
-    AuthConfig, ChainHop, Connection, HostKeyDecision, PromptKind, ShellEvent, ShellSession,
-};
 
 use common::{run_marker, serial, MockInteractor, TempKnownHosts, TestServer};
 

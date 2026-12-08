@@ -265,7 +265,10 @@ fn a_renamed_program_is_replaced_in_place_under_its_own_name() {
     apply_portable_update_system(&zip, &PortableLayout::new(&dir.join("MyTerm.exe")))
         .expect("更新成功");
     assert_eq!(read(&dir.join("MyTerm.exe")), fake_exe("new-main"));
-    assert!(!dir.join(MAIN_EXE).exists(), "不会凭空多出一个 BiaoTerm.exe");
+    assert!(
+        !dir.join(MAIN_EXE).exists(),
+        "不会凭空多出一个 BiaoTerm.exe"
+    );
     assert_eq!(read(&dir.join(HELPER_EXE)), fake_exe("new-helper"));
     assert_no_leftovers(&dir);
 }

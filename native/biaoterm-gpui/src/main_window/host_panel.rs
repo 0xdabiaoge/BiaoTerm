@@ -9,12 +9,12 @@
 use std::collections::HashMap;
 
 use ::gpui::{App, Entity};
-use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::*;
 use biaoterm_core::model::{
     AuthMethod, Host, IdentityKind, LocalEcho, Protocol, ProxyMode, SerialDataBits,
     SerialFlowControl, SerialNewline, SerialParity, SerialStopBits, TelnetNewline, TextEncoding,
 };
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::*;
 
 use super::MainWindow;
 use super::host_dialog::HostPropsDialog;

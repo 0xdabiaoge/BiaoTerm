@@ -4,8 +4,8 @@
 // 不能 `use super::*`：它会带进 gpui 的 `test` 宏，盖住内置的 `#[test]`（导致展开时无限递归）。
 use super::assist_tests::{Remote, run_line, shell_pane_for};
 use super::{Pane, WriteOrigin};
-use std::time::{Duration, Instant};
 use biaoterm_core::terminal_assist::history::{self, GLOBAL_BUCKET, HistoryScope};
+use std::time::{Duration, Instant};
 
 /// 在提示符上、聚焦、按给定范围的窗格。
 fn pane_on(host_id: Option<i64>, scope: HistoryScope) -> (Pane, Remote) {

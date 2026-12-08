@@ -14,12 +14,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
 use ::gpui::{App, Entity, ScrollHandle, SharedString, Subscription, Window, px};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_kit::component::menu::DropdownMenu as _;
-use gpui_kit::component::*;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
 use biaoterm_core::ai::agent::builtin::catalog::{
     CapsOverride, Catalog, ModelCaps, PartialCaps, ReasoningSupport, resolve,
 };
@@ -29,6 +23,12 @@ use biaoterm_core::ai::agent::builtin::config::{
 use biaoterm_core::ai::agent::builtin::probe::EndpointProbe;
 use biaoterm_core::ai::agent::builtin::provider::ApiKey;
 use biaoterm_core::ai::agent::builtin::tokenway::endpoint::pick_default_model;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::menu::DropdownMenu as _;
+use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
 
 use super::MainWindow;
 use super::modal::Modal;
@@ -2740,8 +2740,6 @@ mod tests {
         example_url, kind_label, override_from_fields, parse_tokens, source_label, store_override,
         thinking_choice_index, thinking_from_choice,
     };
-    use std::collections::BTreeMap;
-    use std::time::Duration;
     use biaoterm_core::ai::agent::builtin::catalog::CapsSource;
     use biaoterm_core::ai::agent::builtin::catalog::{
         CapsOverride, Catalog, ModelCaps, PartialCaps, ReasoningSupport, resolve,
@@ -2749,6 +2747,8 @@ mod tests {
     use biaoterm_core::ai::agent::builtin::config::{EndpointKind, OpenAiOptionsConfig};
     use biaoterm_core::ai::agent::builtin::probe::EndpointProbe;
     use biaoterm_core::ai::agent::builtin::provider::{ErrorKind, ProviderError};
+    use std::collections::BTreeMap;
+    use std::time::Duration;
 
     fn values<'a>() -> FormValues<'a> {
         FormValues {

@@ -694,7 +694,10 @@ mod tests {
             .join("AppData")
             .join("Roaming")
             .join("BiaoTerm");
-        assert_eq!(display_path(&dir), r"%USERPROFILE%\AppData\Roaming\BiaoTerm");
+        assert_eq!(
+            display_path(&dir),
+            r"%USERPROFILE%\AppData\Roaming\BiaoTerm"
+        );
     }
 
     #[test]

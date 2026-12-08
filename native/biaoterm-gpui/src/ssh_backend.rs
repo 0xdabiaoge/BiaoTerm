@@ -1178,9 +1178,9 @@ fn proxy_label(kind: &ProxyKind) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use biaoterm_core::ssh::AuthConfig;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use biaoterm_core::ssh::AuthConfig;
 
     fn hop(host: &str, auth: AuthConfig, proxy: Option<ProxyConfig>) -> ChainHop {
         ChainHop {

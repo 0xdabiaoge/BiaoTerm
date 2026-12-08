@@ -8,6 +8,13 @@
 use crate::host_db::open_database;
 use crate::typography::UiTextXs as _;
 use ::gpui::{FocusHandle, Subscription, Task};
+use biaoterm_core::ai::host_memory::{MAX_MEMORY_CHARS, clean_memory};
+use biaoterm_core::model::{
+    AuthMethod, Group, GroupDraft, Host, HostDraft, Identity, IdentityKind, Proxy, ProxyMode,
+    QuickTarget,
+};
+use biaoterm_core::store::Database;
+use biaoterm_core::store::forwards::PortForward;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::*;
@@ -16,13 +23,6 @@ use gpui_kit::*;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use biaoterm_core::ai::host_memory::{MAX_MEMORY_CHARS, clean_memory};
-use biaoterm_core::model::{
-    AuthMethod, Group, GroupDraft, Host, HostDraft, Identity, IdentityKind, Proxy, ProxyMode,
-    QuickTarget,
-};
-use biaoterm_core::store::Database;
-use biaoterm_core::store::forwards::PortForward;
 
 use crate::i18n::{Msg, t};
 

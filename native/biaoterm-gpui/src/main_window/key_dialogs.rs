@@ -6,12 +6,12 @@
 
 use crate::typography::UiTextXs as _;
 use ::gpui::{ClipboardItem, Entity, SharedString};
+use biaoterm_core::model::{AuthMethod, IdentityKind};
+use biaoterm_core::ssh::keygen::{InstallOutcome, KeyAlgorithm};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::model::{AuthMethod, IdentityKind};
-use biaoterm_core::ssh::keygen::{InstallOutcome, KeyAlgorithm};
 
 use super::MainWindow;
 use super::modal::Modal;

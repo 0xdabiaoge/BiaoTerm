@@ -953,9 +953,9 @@ mod tests {
     /// 没配文案的泵（设置关着）和以前一样。
     #[test]
     fn an_ai_arm_with_an_agent_name_gets_marks_only_when_the_pump_has_labels() {
-        use std::sync::Arc;
         use biaoterm_core::ai::display::AiMarkLabels;
         use biaoterm_core::ai::pty::{build_clear_prefix, build_wrapped_command};
+        use std::sync::Arc;
         let labels = Arc::new(AiMarkLabels {
             begin_named: "▍AI（{agent}）".to_owned(),
             begin_plain: "▍AI".to_owned(),

@@ -15,13 +15,13 @@ mod mock_microsoft;
 use std::sync::Arc;
 use std::time::Duration;
 
+use biaoterm_core::sync::net::{ProxyScheme, SyncProxy};
+use biaoterm_core::sync::onedrive::login::{login, LoginError, LoginParams, LoginSuccess};
+use biaoterm_core::sync::onedrive::oauth::{Endpoints, SCOPES};
 use fake_browser::{browse, FakeBrowser};
 use mock_cloud::{MockHttpProxy, MockSocks5};
 use mock_microsoft::{AuthorizeMode, MockMicrosoft, ACCOUNT_ID, ACCOUNT_NAME, CLIENT_ID};
 use tokio::sync::Notify;
-use biaoterm_core::sync::net::{ProxyScheme, SyncProxy};
-use biaoterm_core::sync::onedrive::login::{login, LoginError, LoginParams, LoginSuccess};
-use biaoterm_core::sync::onedrive::oauth::{Endpoints, SCOPES};
 
 fn params<'a>(endpoints: &'a Endpoints, proxy: Option<&'a SyncProxy>) -> LoginParams<'a> {
     LoginParams {

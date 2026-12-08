@@ -14,11 +14,11 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use futures::future::BoxFuture;
 use biaoterm_core::ai::agent::claude;
 use biaoterm_core::ai::agent::codex;
 use biaoterm_core::ai::agent::discovery::{self, AgentInstall};
 use biaoterm_core::store::Database;
+use futures::future::BoxFuture;
 
 use super::AgentKind;
 use crate::i18n::{Msg, t};

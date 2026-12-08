@@ -13,12 +13,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use tokio::sync::Notify;
 use biaoterm_core::ai::agent::builtin::config::AiEndpoint;
 use biaoterm_core::ai::agent::builtin::probe::{MODELS_TIMEOUT, fetch_models};
 use biaoterm_core::ai::agent::builtin::provider::{ProviderConfig, ProviderKind, Transport};
 use biaoterm_core::ai::agent::builtin::tokenway::api::{fetch_status, format_yuan};
-use biaoterm_core::ai::agent::builtin::tokenway::connect::{AuthorizeParams, aff_from_register_url};
+use biaoterm_core::ai::agent::builtin::tokenway::connect::{
+    AuthorizeParams, aff_from_register_url,
+};
 use biaoterm_core::ai::agent::builtin::tokenway::endpoint::{
     DisconnectReport, disconnect, is_authorized_token, resolve_base_url, save_authorized,
 };
@@ -30,6 +31,7 @@ use biaoterm_core::ai::agent::builtin::tokenway::{
     authorize, production_key,
 };
 use biaoterm_core::store::Database;
+use tokio::sync::Notify;
 
 use super::builtin;
 use crate::i18n::{Msg, t};
@@ -78,7 +80,9 @@ impl Msg for TokenwayMsg {
             Self::BalancePrefix => "余额 ",
             Self::BalanceDetail => "BiaoTerm 可用 {usable}；账户余额 {total}（其中充值 {paid}）",
             Self::BalanceLimitDetail => "；这台设备的授权上限 {limit}，已用 {used}",
-            Self::BalanceTopupNote => "。BiaoPilot 只能用充值余额，赠送额度可在网页和其他客户端试用",
+            Self::BalanceTopupNote => {
+                "。BiaoPilot 只能用充值余额，赠送额度可在网页和其他客户端试用"
+            }
             Self::NotAuthorizedToken => "这个接口不是浏览器授权的 Tokenway 令牌",
             Self::NoStatusUrl => "清单里没有余额地址",
             Self::RuntimeUnavailable => "后台运行时没起来",

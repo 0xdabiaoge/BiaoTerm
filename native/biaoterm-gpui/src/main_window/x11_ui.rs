@@ -11,14 +11,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ::gpui::{AppContext as _, Entity, SharedString, px};
+use biaoterm_core::x11::local::install::InstallError;
+use biaoterm_core::x11::local::{DisplayMode, LocalXStatus, X11Prefs, prefs};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use biaoterm_core::x11::local::install::InstallError;
-use biaoterm_core::x11::local::{DisplayMode, LocalXStatus, X11Prefs, prefs};
 
 use super::MainWindow;
 use super::modal::Modal;

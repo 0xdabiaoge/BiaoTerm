@@ -1129,14 +1129,15 @@ mod tests {
             }));
         assert_eq!(error_text_in(Lang::Zh, &changed), changed.to_string());
 
-        let no_common =
-            ZeetermError::NoCommonAlgorithm(Box::new(biaoterm_core::error::NoCommonAlgorithmInfo {
+        let no_common = ZeetermError::NoCommonAlgorithm(Box::new(
+            biaoterm_core::error::NoCommonAlgorithmInfo {
                 host: "web-1".into(),
                 port: 22,
                 kind: "kex".into(),
                 ours: "curve25519".into(),
                 theirs: "diffie-hellman-group1".into(),
-            }));
+            },
+        ));
         assert_eq!(error_text_in(Lang::Zh, &no_common), no_common.to_string());
     }
 
@@ -1393,7 +1394,8 @@ mod tests {
     /// 不支持的私钥内容、错误口令：原因整句英文。
     #[test]
     fn unreadable_private_key_content_and_wrong_passphrase_read_as_english() {
-        let junk = biaoterm_core::ssh::keygen::public_key_of("not a private key", None).unwrap_err();
+        let junk =
+            biaoterm_core::ssh::keygen::public_key_of("not a private key", None).unwrap_err();
         let generated = biaoterm_core::ssh::keygen::generate(
             biaoterm_core::ssh::keygen::KeyAlgorithm::Ed25519,
             "c",
