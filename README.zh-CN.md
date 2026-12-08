@@ -27,6 +27,20 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
+## 上游与二改说明
+
+BiaoTerm 是对开源项目 **[ZeeTerm](https://github.com/MoeShinX/ZeeTerm)** 的二改衍生版（本仓库：[`0xdabiaoge/BiaoTerm`](https://github.com/0xdabiaoge/BiaoTerm)）。
+
+| 项目 | 说明 |
+| :--- | :--- |
+| **原项目** | [ZeeTerm](https://github.com/MoeShinX/ZeeTerm)（其前身为 Z-SSH） |
+| **原作者 / 上游维护方** | [MoeShinX](https://github.com/MoeShinX) 及 ZeeTerm / Z-SSH 贡献者 |
+| **原仓库地址** | https://github.com/MoeShinX/ZeeTerm |
+| **本仓库** | https://github.com/0xdabiaoge/BiaoTerm |
+| **许可** | 与上游一致，继续以 [GPL-3.0-or-later](LICENSE) 发布；详细第三方与移植溯源见 [NOTICE](NOTICE) |
+
+另有部分界面与 AI/SFTP 相关实现改编自 [Netcatty](https://github.com/binaricat/Netcatty)（GPL-3.0-or-later），详见 `NOTICE`。环境变量与包名迁移表见 [docs/MIGRATION-BRAND.md](docs/MIGRATION-BRAND.md)。
+
 ## ✨ 亮点
 
 - **调用你电脑上的 AI 智能体**：BiaoTerm 会自动找到本机已经装好的 **Claude Code、Codex 或 OpenCode**，在终端旁边的对话面板里让它直接帮你处理服务器：它能看到所在的会话，并在你选的权限模式下在那里执行命令（每条都确认、只读命令自动执行，或完全放开）。没装这些也没关系，内置的 **BiaoPilot** 填上任意 OpenAI 兼容或 Anthropic 接口就能用。
@@ -192,4 +206,9 @@ scripts/package-linux.sh
 
 ## 许可与致谢
 
-BiaoTerm 以 **[GPL-3.0-or-later](LICENSE)** 开源。第三方组件、移植代码的来源与致谢见 [NOTICE](NOTICE) 和 [native/NOTICE](native/NOTICE)。
+BiaoTerm 以 **[GPL-3.0-or-later](LICENSE)** 开源，是 **[ZeeTerm](https://github.com/MoeShinX/ZeeTerm)**（作者 / 上游：[MoeShinX](https://github.com/MoeShinX)）的二改衍生版；ZeeTerm 本身又源自同一批作者的 Z-SSH。
+
+- 原项目仓库：https://github.com/MoeShinX/ZeeTerm  
+- 本项目仓库：https://github.com/0xdabiaoge/BiaoTerm  
+
+第三方组件、移植代码的来源与致谢见 [NOTICE](NOTICE) 和 [native/NOTICE](native/NOTICE)（含 Netcatty 等）。

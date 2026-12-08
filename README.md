@@ -27,6 +27,20 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
+## Upstream & derivative notice
+
+BiaoTerm is a **derivative** of the open-source project **[ZeeTerm](https://github.com/MoeShinX/ZeeTerm)** (this repository: [`0xdabiaoge/BiaoTerm`](https://github.com/0xdabiaoge/BiaoTerm)).
+
+| | |
+| :--- | :--- |
+| **Upstream project** | [ZeeTerm](https://github.com/MoeShinX/ZeeTerm) (formerly Z-SSH) |
+| **Upstream authors / maintainers** | [MoeShinX](https://github.com/MoeShinX) and ZeeTerm / Z-SSH contributors |
+| **Upstream repository** | https://github.com/MoeShinX/ZeeTerm |
+| **This repository** | https://github.com/0xdabiaoge/BiaoTerm |
+| **License** | Continues under [GPL-3.0-or-later](LICENSE); see [NOTICE](NOTICE) for third-party and ported-code attribution |
+
+Some UI and AI/SFTP-related pieces were adapted from [Netcatty](https://github.com/binaricat/Netcatty) (GPL-3.0-or-later); see `NOTICE`. Brand / env-var migration notes: [docs/MIGRATION-BRAND.md](docs/MIGRATION-BRAND.md).
+
 ## ✨ Highlights
 
 - **Bring your own AI agent.** BiaoTerm finds the **Claude Code, Codex or OpenCode** already installed on your computer and lets it work on your servers from a chat panel next to the terminal: it sees the session it is attached to and runs commands there under the approval mode you pick (ask for every command, run read-only commands automatically, or full access). No agent installed? The built-in **BiaoPilot** works with any OpenAI-compatible or Anthropic endpoint.
@@ -192,4 +206,9 @@ See [AGENTS.md](AGENTS.md) for development conventions and isolated test-data re
 
 ## License & acknowledgements
 
-BiaoTerm is open source under **[GPL-3.0-or-later](LICENSE)**. Third-party components, adapted code, and acknowledgements are documented in [NOTICE](NOTICE) and [native/NOTICE](native/NOTICE).
+BiaoTerm is open source under **[GPL-3.0-or-later](LICENSE)**. It is a derivative of **[ZeeTerm](https://github.com/MoeShinX/ZeeTerm)** (upstream authors / maintainers: [MoeShinX](https://github.com/MoeShinX)), which itself descends from Z-SSH by the same lineage.
+
+- Upstream repository: https://github.com/MoeShinX/ZeeTerm  
+- This repository: https://github.com/0xdabiaoge/BiaoTerm  
+
+Third-party components, adapted code, and acknowledgements are documented in [NOTICE](NOTICE) and [native/NOTICE](native/NOTICE) (including Netcatty).

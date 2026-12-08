@@ -10,10 +10,13 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE.
 
-BiaoTerm is a derivative of ZeeTerm (https://github.com/MoeShinX/ZeeTerm),
-which itself is derived from Z-SSH, an earlier SSH client by the ZeeTerm
-authors; the core library under crates/ and the first version of the native
-application under native/ come from that lineage.
+BiaoTerm is a derivative of ZeeTerm
+(https://github.com/MoeShinX/ZeeTerm), maintained upstream by MoeShinX and
+ZeeTerm contributors. ZeeTerm itself is derived from Z-SSH, an earlier SSH
+client by the same lineage; the core library under crates/ and the first
+version of the native application under native/ come from that lineage.
+This repository (https://github.com/0xdabiaoge/BiaoTerm) is an independent
+modified distribution ("二改") and is not the official ZeeTerm project.
 
 --------------------------------------------------------------------------------
 Third-party code
