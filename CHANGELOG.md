@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
+### 变更
+
+- **产品版本重置为 1.0.0**：BiaoTerm 作为基于 ZeeTerm 的二改产品，从本版本起使用独立版本线；仓库内历史 `1.x` 条目仍保留作上游演进记录，不代表本产品的发版序号。
+- 发版脚本支持无参自动递增：`patch+1`，满 `99` 进 `minor`（再满则进 `major`）；品牌重置可用 `bump-version.ps1 -AllowDowngrade`。
+- CI：PR 只跑检查，不再打全平台安装包 / Windows release 钩子双测；`push` 到 `main` 仍产出发版所需全部 artifacts。
+
 ## [1.1.4] - 2026-12-02
 
 ### 新增

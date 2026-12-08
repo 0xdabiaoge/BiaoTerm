@@ -6,15 +6,25 @@
 #   2. 把 CHANGELOG.md 里 "## [Unreleased]" 下面的内容切成 "## [x.y.z] - <今天>"，[Unreleased] 留空；
 #   3. 最后打印接下来要执行的 git 命令（提交、推 main、打 tag、推 tag），由发版人自己执行。
 # 开始之前先检查，任何一条不满足就报错退出、不改任何文件：
-#   版本号格式正确且高于当前版本；docs/release-notes/<版本>.md（中文）和 <版本>.en.md（英文）都存在且不是空的；
+#   版本号格式正确；默认新版本必须高于当前（品牌重置可用 -AllowDowngrade）；
+#   docs/release-notes/<版本>.md（中文）和 <版本>.en.md（英文）都存在且不是空的；
 #   tag v<版本> 还不存在；
 #   CHANGELOG.md 有 [Unreleased] 一节、还没有 [<版本>] 一节。
 #
+# 自动递增（不传 -Version，或传 -Next）：在当前正式版 X.Y.Z 上 patch+1；
+#   patch 满 99 → minor+1、patch=0；minor 满 99 → major+1、minor=0、patch=0。
+#   例：1.0.0 → 1.0.1 → … → 1.0.99 → 1.1.0。每个 CI push 不会改版本号，只在正式发版时跑本脚本。
+#
 # 用法：
-#   powershell -File scripts/bump-version.ps1 -Version 0.4.0
-#   powershell -File scripts/bump-version.ps1 -Version 0.4.0 -DryRun     # 演练：照常检查和修改，结束后原样还原
+#   powershell -File scripts/bump-version.ps1                      # 按规则自动算下一个版本
+#   powershell -File scripts/bump-version.ps1 -Next                # 同上
+#   powershell -File scripts/bump-version.ps1 -Version 1.2.0       # 显式指定
+#   powershell -File scripts/bump-version.ps1 -Version 1.0.0 -AllowDowngrade  # 品牌重置等允许降号
+#   powershell -File scripts/bump-version.ps1 -DryRun              # 演练：照常检查和修改，结束后原样还原
 param(
-    [Parameter(Mandatory = $true)][string]$Version,
+    [string]$Version = '',
+    [switch]$Next,
+    [switch]$AllowDowngrade,
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
@@ -28,12 +38,45 @@ foreach ($tool in @('cargo', 'git')) {
 }
 
 # ---------- 检查（全部通过才动文件） ----------
-if (-not (Test-VersionFormat $Version)) {
+$currentVersion = Get-CurrentVersion $repoRoot
+if ($Next -and $Version) {
+    Stop-WithError '不要同时传 -Next 和 -Version；不传 -Version（或只传 -Next）即自动递增。'
+}
+if (-not $Version) {
+    # 自动递增：跳过 CHANGELOG / release-notes / tag 已占用的号（上游 ZeeTerm 历史占过 1.0.1–1.1.4 等）。
+    $candidate = Get-NextVersion $currentVersion
+    $skipped = @()
+    while ($true) {
+        $notesTaken = Test-Path -LiteralPath (Join-Path $repoRoot "docs\release-notes\$candidate.md")
+        $notesEnTaken = Test-Path -LiteralPath (Join-Path $repoRoot "docs\release-notes\$candidate.en.md")
+        $changelog = Read-Text (Join-Path $repoRoot 'CHANGELOG.md')
+        $sectionTaken = [regex]::IsMatch($changelog.Text, '(?m)^## \[' + [regex]::Escape($candidate) + '\]')
+        $tagTaken = (@(& git tag --list "v$candidate").Count -gt 0)
+        if (-not $notesTaken -and -not $notesEnTaken -and -not $sectionTaken -and -not $tagTaken) { break }
+        $skipped += $candidate
+        $candidate = Get-NextVersion $candidate
+        if ($skipped.Count -gt 500) {
+            Stop-WithError "自动递增跳过超过 500 个已占用版本号，请显式传 -Version。"
+        }
+    }
+    $Version = $candidate
+    if ($skipped.Count -gt 0) {
+        Write-Host ("自动递增：当前 {0} → 下一个 {1}（已跳过已占用：{2}）" -f $currentVersion, $Version, ($skipped -join ', '))
+    } else {
+        Write-Host "自动递增：当前 $currentVersion → 下一个 $Version"
+    }
+} elseif (-not (Test-VersionFormat $Version)) {
     Stop-WithError "版本号要写成 X.Y.Z（可带 -rc.1 这类预发布后缀，不带 v）：$Version"
 }
-$currentVersion = Get-CurrentVersion $repoRoot
-if ((Compare-Version $Version $currentVersion) -le 0) {
-    Stop-WithError "新版本 $Version 必须高于当前版本 $currentVersion。"
+$cmp = Compare-Version $Version $currentVersion
+if ($cmp -eq 0) {
+    Stop-WithError "新版本 $Version 与当前版本相同。"
+}
+if ($cmp -lt 0 -and -not $AllowDowngrade) {
+    Stop-WithError "新版本 $Version 必须高于当前版本 $currentVersion。品牌重置等需要降号时加 -AllowDowngrade。"
+}
+if ($cmp -lt 0 -and $AllowDowngrade) {
+    Write-Host "允许降号：$currentVersion → $Version（-AllowDowngrade）" -ForegroundColor Yellow
 }
 
 $notesPath = Join-Path $repoRoot "docs\release-notes\$Version.md"

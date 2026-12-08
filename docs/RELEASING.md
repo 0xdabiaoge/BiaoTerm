@@ -62,28 +62,37 @@ gh secret set BIATERM_UPDATER_KEY_PASSWORD --env release -R 0xdabiaoge/BiaoTerm
 - Settings → Environments → release → **Deployment branches and tags**：选 *Selected branches and tags*，加一条 tag 规则 `v*`。手动重跑的 `workflow_dispatch` 是从 `main` 分支触发的（工作流里限制了只接受 `main`），所以还要把 `main` 也加进去。
 - Settings → Rules：给 `v*` tag 加一条规则，限制谁能创建 / 删除 / 移动它们。能推 tag 的人就能触发带私钥的工作流，这和"能签名"是一回事。现在这个环境里还有 Developer ID 证书和 Apple 账号，这两条限制更要设。
 
+## 产品版本号
+
+BiaoTerm 的**产品首版是 `1.0.0`**（仓库里更早的 `1.1.x` 等条目来自上游 ZeeTerm 版本线，只作历史记录）。之后每次**正式发版**用 `scripts/bump-version.ps1` 改号（**不要**在每个 CI push 上改 `Cargo.toml`）：
+
+- 不传 `-Version`（或传 `-Next`）：在当前正式版上自动算下一个——`patch+1`；`patch` 到 `99` 后 `minor+1`、`patch=0`；`minor` 到 `99` 后 `major+1`、`minor=0`、`patch=0`。例：`1.0.0` → … → `1.0.99` → `1.1.0`。若算出的号已被 `CHANGELOG` / `docs/release-notes` / tag 占用（上游 ZeeTerm 历史号），自动再往后跳到第一个空号。
+- 显式 `-Version X.Y.Z`：指定版本（默认必须高于当前；品牌重置等降号加 `-AllowDowngrade`）。
+- 发版顺序仍是：写 notes → bump → push `main` → 等 CI → push tag。
+
 ## 发版步骤（主路径：GitHub Actions）
 
-1. **写更新说明（两份）**：`docs/release-notes/<版本>.md`（中文）和 `docs/release-notes/<版本>.en.md`（英文），都面向用户（写法见下面"更新说明"一节）；开发者看的改动写进 `CHANGELOG.md` 的 `## [Unreleased]`。缺任何一份，`bump-version.ps1` 和发版工作流都会直接失败。
+1. **写更新说明（两份）**：`docs/release-notes/<版本>.md`（中文）和 `docs/release-notes/<版本>.en.md`（英文），都面向用户（写法见下面"更新说明"一节）；开发者看的改动写进 `CHANGELOG.md` 的 `## [Unreleased]`。缺任何一份，`bump-version.ps1` 和发版工作流都会直接失败。自动递增时，版本号就是 bump 打印出来的那个（先 `DryRun` 也能看到）。
 2. **改版本号**（在 `main` 最新代码上）：
 
    ```powershell
-   powershell -File scripts/bump-version.ps1 -Version 1.0.0            # 加 -DryRun 先演练：照常检查和修改，结束后原样还原
+   powershell -File scripts/bump-version.ps1                 # 按规则自动递增；加 -DryRun 先演练
+   powershell -File scripts/bump-version.ps1 -Version 1.2.0  # 或显式指定
    ```
 
-   它检查：版本号格式正确且高于当前版本、`docs/release-notes/1.0.0.md` 和 `1.0.0.en.md` 都存在且不空、tag `v1.0.0` 还不存在、CHANGELOG 有 `[Unreleased]` 一节；然后改全部版本号来源（见下面"版本号的来源"）、把 CHANGELOG 的 `[Unreleased]` 内容切成 `## [1.0.0] - <今天>`，最后打印要执行的 git 命令。**不提交、不打 tag、不推送。**
-3. **提交并推到 main**，等 main 上的 CI 通过：
+   它检查：版本号格式正确；默认新版本高于当前（降号需 `-AllowDowngrade`）；`docs/release-notes/<版本>.md` 与 `<版本>.en.md` 都存在且不空；tag `v<版本>` 还不存在；CHANGELOG 有 `[Unreleased]` 一节；然后改全部版本号来源（见下面"版本号的来源"）、把 CHANGELOG 的 `[Unreleased]` 内容切成 `## [<版本>] - <今天>`，最后打印要执行的 git 命令。**不提交、不打 tag、不推送。**
+3. **提交并推到 main**，等 main 上的 CI 通过（main 上的 CI 会打出发版所需的全平台安装包 artifact；PR 上的 CI 只跑检查、不打包）：
 
    ```powershell
-   git add Cargo.toml Cargo.lock native/Cargo.toml native/Cargo.lock CHANGELOG.md docs/release-notes/1.0.0.md docs/release-notes/1.0.0.en.md
-   git commit -m "chore(release): v1.0.0"
+   git add Cargo.toml Cargo.lock native/Cargo.toml native/Cargo.lock CHANGELOG.md docs/release-notes/<版本>.md docs/release-notes/<版本>.en.md
+   git commit -m "chore(release): v<版本>"
    git push origin main
    ```
 4. **打 tag 并推送**（这一步触发发版工作流）：
 
    ```powershell
-   git tag v1.0.0
-   git push origin v1.0.0
+   git tag v<版本>
+   git push origin v<版本>
    ```
 
    tag 必须叫 `v<版本>`，并且指向已经在 `main` 上的提交。

@@ -70,6 +70,25 @@ function Compare-Version([string]$A, [string]$B) {
     return [math]::Sign([string]::CompareOrdinal($ra, $rb))
 }
 
+# 按产品规则算下一个正式版：patch+1；patch 满 99 则 minor+1、patch=0；minor 满 99 则 major+1、minor=0、patch=0。
+# 只接受无预发布后缀的 X.Y.Z（当前若带 -rc.1 之类，请显式传 -Version）。
+function Get-NextVersion([string]$Current) {
+    $m = [regex]::Match($Current, '^(\d+)\.(\d+)\.(\d+)$')
+    if (-not $m.Success) {
+        Stop-WithError "自动递增只支持正式版 X.Y.Z（当前是 $Current）。预发布请显式传 -Version。"
+    }
+    $major = [int64]$m.Groups[1].Value
+    $minor = [int64]$m.Groups[2].Value
+    $patch = [int64]$m.Groups[3].Value
+    if ($patch -lt 99) {
+        return "{0}.{1}.{2}" -f $major, $minor, ($patch + 1)
+    }
+    if ($minor -lt 99) {
+        return "{0}.{1}.0" -f $major, ($minor + 1)
+    }
+    return "{0}.0.0" -f ($major + 1)
+}
+
 function Backup-File([string]$Path) {
     $script:VersionBackups += [pscustomobject]@{ Path = $Path; Bytes = [System.IO.File]::ReadAllBytes($Path) }
 }
