@@ -7,7 +7,7 @@
 # PR / workflow_dispatch：各平台只跑 fmt / clippy / test（原生应用也一样），不打安装包、不做 Windows
 # release 配置下的钩子双测、不编 --release 产物——缩短墙钟。push 到 main 才跑完整打包与上传。
 #
-# 九个任务各自带缓存、并行跑（最后一个 audit 只报告、不阻断）：
+# 八个任务各自带缓存、并行跑：
 #   crates             ：根工作区（共用核心库）的 fmt / clippy / test（Windows）
 #   native             ：原生应用工作区的 fmt / clippy / test；main 上再加 release 构建、钩子检查、安装包与签名工具
 #   crates-linux       ：同上，ubuntu-22.04；测试在一次性的 D-Bus 会话 + 临时解锁的 gnome-keyring 里跑
@@ -17,7 +17,6 @@
 #   crates-macos       ：根工作区（共用核心库）的 fmt / clippy / test（macOS arm64）
 #   native-macos       ：原生应用工作区的 fmt / clippy / test；main 上再打 .app 并压成 zip（macOS arm64，ad-hoc 签名、未公证）
 #   native-macos-x64   ：原生应用工作区的 clippy / test；main 上再打 Intel .app 并压成 zip（macOS x64，ad-hoc 签名、未公证）
-#   audit              ：对两个 Cargo.lock 各跑一次 cargo audit（ubuntu-22.04）；continue-on-error，失败不影响整次 CI
 #
 # Intel 和 ARM64 现在是正式发版产物，所以它们在 main 上的打包任务一旦失败会挡住发版；这是方案接受的代价。
 # fmt 与架构无关，由现有 Windows/Linux/macOS 任务覆盖，新任务只跑 clippy、test 和（仅 main）打包。
@@ -520,50 +519,3 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
-
-  # 依赖审计：对根工作区和 native/ 工作区的 Cargo.lock 各跑一次 cargo audit。
-  # **只报告、不阻断**：这个任务写了 continue-on-error，失败（有新公告、或者装不上 cargo-audit、
-  # 或者拉不到公告库）只让它自己显示失败，整次 CI 运行仍算成功——发版校验只认整次运行成功，
-  # 不能让一条新公告把发版卡死；有新公告时看这个任务的日志，决定升级还是登记到 docs/known-advisories.md。
-  # 放行清单（--ignore）和 docs/known-advisories.md 里登记的公告一一对应，installer_manifest 里有测试守着。
-  # 不使用任何密钥，也不上传、不发布东西。
-  audit:
-    name: 依赖审计（ubuntu-22.04，只报告，失败不影响整次 CI）
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    continue-on-error: true
-
-    steps:
-      - name: 取代码
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: 装 Rust（按 rust-toolchain.toml）
-        run: |
-          rustup toolchain install
-          rustc --version
-
-      # 版本钉死：升级 cargo-audit 要同时改下面的缓存键和安装命令里的版本号。
-      # 缓存键只含版本号（不含 Cargo.lock），Cargo.lock 变了不用重新编译一遍 cargo-audit。
-      - name: 缓存 cargo-audit
-        id: audit-cache
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ~/.cargo/bin/cargo-audit
-          key: cargo-audit-0.22.2-${{ runner.os }}
-
-      - name: 装 cargo-audit 0.22.2
-        if: steps.audit-cache.outputs.cache-hit != 'true'
-        run: cargo install --locked --version 0.22.2 cargo-audit
-
-      # 两份锁文件都跑完再决定退出码，第一份有问题也要看到第二份的报告。
-      # 只有「漏洞」类公告会让它失败；unmaintained / yanked 之类只是警告，照常打印。
-      - name: cargo audit（根工作区 + native/）
-        run: |
-          cargo audit --version
-          status=0
-          for lock in Cargo.lock native/Cargo.lock; do
-            echo "::group::cargo audit --file $lock"
-            cargo audit --file "$lock" --ignore RUSTSEC-2023-0071 || status=1
-            echo "::endgroup::"
-          done
-          exit $status

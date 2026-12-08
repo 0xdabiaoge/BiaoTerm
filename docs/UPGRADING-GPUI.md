@@ -18,7 +18,7 @@ BiaoTerm 的界面建在 GPUI 和 gpui-component 上。这份文档说明它们�
 不追每个新版本。GPUI 还没到 1.0，几乎每次升级都有不兼容的改动；应用里有一百多个文件直接用到 GPUI 和 gpui-component，升一次的成本不小。有下面任意一条理由才升：
 
 - 上游修了 BiaoTerm 碰到的问题，比如输入法、渲染、窗口、Linux / macOS 平台上的毛病；
-- 出了安全公告：CI 的「依赖审计」会报出来，登记和放行规则见 `docs/known-advisories.md`；
+- 出了安全公告：本地跑 `cargo audit` 能查到（CI 不再跑依赖审计），登记和放行规则见 `docs/known-advisories.md`；
 - 需要的功能只有新版有。
 
 `gpui-pre` 和 gpui-component 要**一起升**：gpui-component 的每个版本都绑定一个特定的 GPUI 版本，只升其中一个通常编译不过。

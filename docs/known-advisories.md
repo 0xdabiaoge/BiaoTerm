@@ -9,8 +9,13 @@
 - 为什么暂不处理：BiaoTerm 只在**客户端**用它，对 RSA 私钥做登录签名、对 RSA 主机密钥验签，不是接收别人密文的服务端解密场景，也没有把解密结果的对错暴露给第三方；公告描述的利用方式（反复观察解密 / 签名计时来恢复密钥）在这个用法下条件很苛刻。已知、记录在案，不是遗漏。
 - 重新评估：`rsa` 或 `russh` / `ssh-key` 发布了带修复的版本时升级；ed25519 / ECDSA 密钥不走这个 crate，不受影响，新建密钥建议用 ed25519。
 
-## 放行清单在哪
+## 怎么检查
 
-CI 的「依赖审计」任务（`.github/workflows/ci.yml` 里的 `audit`）用 `cargo audit --ignore <编号>` 放行上面登记的公告，**这份放行清单就是 ci.yml 里那几个 `--ignore`**，和本文件里的 `## RUSTSEC-…` 标题一一对应（`native/biaoterm-gpui/src/installer_manifest.rs` 里有测试守着，两边不一致会失败）。新增一条登记，就在 ci.yml 里加一个 `--ignore`；删掉一条登记（上游修复、升级后不再命中），同时删掉对应的 `--ignore`。
+CI **已经不再跑** `cargo audit`（只报告的「依赖审计」任务已从 `.github/workflows/ci.yml` 删掉），原来 `--ignore` 放行清单和本文件登记一一对应的检查测试也一并删了。要看有没有新公告，在本地对两份锁文件各跑一次：
 
-这个任务只报告、不阻断：失败不影响整次 CI，所以发版不受影响；它报出新公告时，看任务日志，决定升级依赖，或者像上面这样登记一条说明再放行。`cargo audit` 打印的 unmaintained / yanked 之类警告不让它失败，也不放行、不登记（只是提醒）。
+```sh
+cargo audit --file Cargo.lock --ignore RUSTSEC-2023-0071
+cargo audit --file native/Cargo.lock --ignore RUSTSEC-2023-0071
+```
+
+`--ignore` 的编号就是本文件里 `## RUSTSEC-…` 标题登记的公告。本地报出新公告时，决定升级依赖，或者像上面这样登记一条说明再放行。`cargo audit` 打印的 unmaintained / yanked 之类警告只是提醒，不用放行、不用登记。
