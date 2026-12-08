@@ -1342,7 +1342,7 @@ fn footer_button(
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
         })
-        // 设置齿轮用品牌紫（和首页标题同色系）。
+        // 设置齿轮用品牌绿（和首页标题同色系）。
         .child(match action.kind {
             FooterKind::Settings => action.icon().text_color(brand).size_4(),
         })

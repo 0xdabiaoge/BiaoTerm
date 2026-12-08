@@ -114,9 +114,21 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-# 用 SVG 的 viewBox 放大到 1024，避免从 432 拉伸糊掉。
-sed 's#<svg xmlns="http://www.w3.org/2000/svg" viewBox="33 33 432 432">#<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="33 33 432 432">#' \
-  "$BRAND/biaoterm-logo.svg" > "$WORK/logo.svg"
+# 给根 <svg> 加上 width/height="1024"，让 sips 按 1024 出图，避免按默认尺寸渲染后被放大糊掉。
+# 不匹配 viewBox 的具体数值（以前写死了旧 Logo 的 "33 33 432 432"，换 Logo 就会悄悄失效）；
+# 根标签上已有的 width/height 先去掉再加。找不到根 <svg> 就直接失败。
+perl -0777 -e '
+  local $/;
+  my $svg = <STDIN>;
+  my $n = $svg =~ s{<svg\b([^>]*)>}{
+    my $a = $1;
+    $a =~ s{\s(?:width|height)\s*=\s*"[^"]*"}{}g;
+    $a =~ s{\s(?:width|height)\s*=\s*\x27[^\x27]*\x27}{}g;
+    "<svg width=\"1024\" height=\"1024\"$a>"
+  }e;
+  die "biaoterm-logo.svg: 找不到根 <svg> 标签\n" unless $n;
+  print $svg;
+' < "$BRAND/biaoterm-logo.svg" > "$WORK/logo.svg"
 sips -s format png "$WORK/logo.svg" --out "$WORK/logo1024.png" >/dev/null
 mkdir -p "$WORK/icon.iconset"
 for spec in "16 16" "32 32" "64 64" "128 128" "256 256" "512 512"; do

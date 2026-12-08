@@ -66,8 +66,8 @@ impl Msg for WelcomeMsg {
 
 /// 大标题（产品名）。
 const WELCOME_TITLE: &str = "BiaoTerm";
-/// 标题渐变的两端：Logo 的紫（`#7950F2`）到浅紫（`#A263FF`），取自 `assets/brand/biaoterm-logo.svg`。
-pub const TITLE_GRADIENT: (u32, u32) = (0x7950F2, 0xA263FF);
+/// 标题渐变的两端：Logo 的深绿（`#22861A`）到荧光绿（`#3DF32F`，Logo 的磷光绿），取自 `assets/brand/biaoterm-logo.svg`。
+pub const TITLE_GRADIENT: (u32, u32) = (0x22861A, 0x3DF32F);
 
 /// 标题第 `index` 个字（共 `count` 个）的颜色：从左到右在渐变两端之间线性插值（sRGB 各通道）。
 ///
@@ -93,6 +93,7 @@ const TITLE_MIN_CONTRAST: f32 = 3.0;
 
 /// 同 [`title_color`]，但保证在 `background` 上读得清：对比度不够（深色底上的深紫、浅色底上的浅紫）
 /// 就向白 / 黑推，直到够为止。够的字保持原色，所以浅色、深色皮肤上仍是同一条渐变，只是端点按底色微调。
+/// 换成荧光绿以后：浅色底上亮端（荧光绿）会被压暗，部分深色底上暗端（深绿）会被提亮。
 pub fn title_color_on(index: usize, count: usize, background: u32) -> u32 {
     use crate::app_theme::{contrast, mix};
     let base = title_color(index, count);
@@ -110,7 +111,7 @@ pub fn title_color_on(index: usize, count: usize, background: u32) -> u32 {
         .unwrap_or(toward)
 }
 
-/// 设置齿轮的颜色：首页标题渐变的中间那个紫（和 Logo 一个色系），对着当前皮肤底色校过对比度。
+/// 设置齿轮的颜色：首页标题渐变的中间那个绿（和 Logo 一个色系），对着当前皮肤底色校过对比度。
 /// 图标是单色 SVG（按文字颜色着色），没法逐字渐变，所以取渐变正中间的一档。
 pub(crate) fn brand_icon_color(cx: &::gpui::App) -> ::gpui::Hsla {
     let background = crate::app_theme::active_skin(cx).ui.background;
@@ -308,26 +309,26 @@ mod tests {
     use crate::i18n::{Msg as _, t};
 
     #[test]
-    fn the_title_runs_from_the_logo_purple_to_the_light_purple() {
+    fn the_title_runs_from_the_dark_green_to_the_phosphor_green() {
         assert_eq!(
             TITLE_GRADIENT,
-            (0x7950F2, 0xA263FF),
+            (0x22861A, 0x3DF32F),
             "取自 biaoterm-logo.svg"
         );
         let colours: Vec<u32> = (0..7).map(|i| title_color(i, 7)).collect();
-        assert_eq!(colours[0], 0x7950F2, "第一个字是深紫");
-        assert_eq!(colours[6], 0xA263FF, "最后一个字是浅紫");
-        // 中间 6 步均匀过渡：每个通道单调、相邻两步的差不超过一个步长。
-        assert_eq!(colours[3], 0x8E5AF9, "正中间是两端的平均");
+        assert_eq!(colours[0], 0x22861A, "第一个字是深绿");
+        assert_eq!(colours[6], 0x3DF32F, "最后一个字是荧光绿");
+        // 中间 6 步均匀过渡：每个通道单调、相邻两步的差不超过一个步长（绿色通道跨度大，放宽到 20）。
+        assert_eq!(colours[3], 0x30BD25, "正中间是两端的平均");
         for pair in colours.windows(2) {
             for shift in [16, 8, 0] {
                 let (a, b) = ((pair[0] >> shift) & 0xFF, (pair[1] >> shift) & 0xFF);
-                assert!(b >= a && b - a <= 8, "{:06X} -> {:06X}", pair[0], pair[1]);
+                assert!(b >= a && b - a <= 20, "{:06X} -> {:06X}", pair[0], pair[1]);
             }
         }
         // 只有一个字时取起点，不除零。
-        assert_eq!(title_color(0, 1), 0x7950F2);
-        assert_eq!(title_color(0, 0), 0x7950F2);
+        assert_eq!(title_color(0, 1), 0x22861A);
+        assert_eq!(title_color(0, 0), 0x22861A);
     }
 
     #[test]
@@ -341,13 +342,14 @@ mod tests {
                 assert!(c >= 3.0, "{} 的第 {i} 个字对比度只有 {c:.2}", skin.name);
             }
         }
-        // 纸白、Dracula 皮肤（不再是默认皮肤，但渐变的取色规则要对它们保持）：浅色底上完全保持原渐变，深色底上只调亮暗端。
+        // 纸白、Dracula 皮肤（不再是默认皮肤，但渐变的取色规则要对它们保持）：浅色底上暗端保持原色、亮端压暗；
+        // Dracula 这类深色底上两端都够对比度，保持原色。
         let paper = crate::app_theme::skin_for(false, "paper");
-        assert_eq!(title_color_on(0, 7, paper.ui.background), 0x7950F2);
-        assert_eq!(title_color_on(6, 7, paper.ui.background), 0xA263FF);
+        assert_eq!(title_color_on(0, 7, paper.ui.background), 0x22861A);
+        assert_ne!(title_color_on(6, 7, paper.ui.background), 0x3DF32F);
         let dracula = crate::app_theme::skin_for(true, "dracula");
-        assert_eq!(title_color_on(6, 7, dracula.ui.background), 0xA263FF);
-        assert_ne!(title_color_on(0, 7, dracula.ui.background), 0x7950F2);
+        assert_eq!(title_color_on(0, 7, dracula.ui.background), 0x22861A);
+        assert_eq!(title_color_on(6, 7, dracula.ui.background), 0x3DF32F);
     }
 
     #[test]
