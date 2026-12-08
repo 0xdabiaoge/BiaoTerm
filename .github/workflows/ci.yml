@@ -46,7 +46,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
-  # 只有 push 到 main 才打安装包 / 做 release 构建（release.yml 依赖同提交的 CI 产物）。
+  # 只有 push 到 main 才打安装包 / 做完整 release 构建（发版工作流依赖同提交的 CI 产物）。
   # PR 与手动触发只跑检查。步骤里用 env.BIATERM_CI_PACKAGE == 'true' 判断。
   BIATERM_CI_PACKAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
