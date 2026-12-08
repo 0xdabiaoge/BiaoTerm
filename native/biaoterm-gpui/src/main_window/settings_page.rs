@@ -136,6 +136,8 @@ enum SettingsMsg {
     AppNetworkDescription,
     // ---- 连接与网络 · 连接维护 ----
     KeepConnection,
+    ListLatencyTitle,
+    ListLatencyDescription,
     PoolIdleTitle,
     PoolIdleDescription,
     KeepaliveTitle,
@@ -301,6 +303,10 @@ impl Msg for SettingsMsg {
                 "检查和下载更新、配置同步、下载 opencode 走这里，和 SSH 的代理分开。"
             }
             Self::KeepConnection => "连接维护",
+            Self::ListLatencyTitle => "主机列表探测延迟",
+            Self::ListLatencyDescription => {
+                "在主机页对未连接的直连 SSH 主机做慢速 TCP 探测并显示延迟；已连接主机用 SSH 往返。关闭后列表只显示已连接主机的延迟。"
+            }
             Self::PoolIdleTitle => "连接空闲断开",
             Self::PoolIdleDescription => {
                 "终端、SFTP、端口转发等都不再使用这条连接之后，再空转多久断开；0 = 立刻断开。改动对已经空闲的连接也生效，从改动那一刻起重新计时。"
@@ -513,6 +519,10 @@ impl Msg for SettingsMsg {
                 "Update checks and downloads, config sync, and opencode downloads go through here, separate from the SSH proxy."
             }
             Self::KeepConnection => "Connection Maintenance",
+            Self::ListLatencyTitle => "Probe latency on the host list",
+            Self::ListLatencyDescription => {
+                "On the hosts page, slowly TCP-probe disconnected direct SSH hosts and show latency; connected hosts use SSH RTT. When off, the list only shows latency for connected hosts."
+            }
             Self::PoolIdleTitle => "Idle disconnect",
             Self::PoolIdleDescription => {
                 "How long to keep an idle connection after terminals, SFTP, and port forwarding stop using it; 0 = disconnect immediately. Changes also apply to already-idle connections, and the timer restarts at the moment of the change."
@@ -2204,6 +2214,28 @@ impl MainWindow {
                         tokens,
                         cx,
                     ),
+                    {
+                        let entity = cx.entity();
+                        pref_switch(
+                            "list-latency-probe",
+                            t(SettingsMsg::ListLatencyTitle),
+                            t(SettingsMsg::ListLatencyDescription),
+                            crate::host_list_latency::probe_enabled(),
+                            tokens,
+                            move |checked, _window, cx| {
+                                entity.update(cx, |this, cx| {
+                                    if let Ok(db) = this.store.db() {
+                                        let _ = crate::host_list_latency::save_probe_setting(
+                                            db, checked,
+                                        );
+                                    } else {
+                                        crate::host_list_latency::set_probe_enabled(checked);
+                                    }
+                                    cx.notify();
+                                });
+                            },
+                        )
+                    },
                     crate::settings_view::auto_reconnect_row(&self.workspace, tokens, cx),
                 ],
             ),

@@ -772,6 +772,7 @@ async fn acquire_factory_marked(
         });
         if let Some(host_id) = host_id {
             crate::host_os::spawn_probe(host_id, Arc::clone(&factory.connection));
+            crate::host_list_latency::register_ssh(host_id, &factory.connection);
         }
         Ok(factory)
     })

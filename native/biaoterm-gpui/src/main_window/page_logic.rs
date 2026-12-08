@@ -27,6 +27,7 @@ enum PageMsg {
     SortManual,
     SortRecent,
     SortName,
+    SortLatency,
     SortPrefix,
     SortCycleHint,
     // ---- 排序置灰的原因 ----
@@ -59,6 +60,7 @@ impl Msg for PageMsg {
             Self::SortManual => "手动",
             Self::SortRecent => "最近打开",
             Self::SortName => "名称",
+            Self::SortLatency => "延迟",
             Self::SortPrefix => "排序：",
             Self::SortCycleHint => "（点击切换：手动 / 最近打开 / 名称）",
             Self::OrderModeHint => "切到手动排序才能调整",
@@ -88,6 +90,7 @@ impl Msg for PageMsg {
             Self::SortManual => "Manual",
             Self::SortRecent => "Recent",
             Self::SortName => "Name",
+            Self::SortLatency => "Latency",
             Self::SortPrefix => "Sort: ",
             Self::SortCycleHint => " (click to cycle: Manual / Recent / Name)",
             Self::OrderModeHint => "Switch to Manual order to reorder",
@@ -184,6 +187,7 @@ pub enum SortMode {
     Manual,
     Recent,
     Name,
+    Latency,
 }
 
 impl SortMode {
@@ -192,6 +196,7 @@ impl SortMode {
         match raw {
             Some("recent") => Self::Recent,
             Some("name") => Self::Name,
+            Some("latency") => Self::Latency,
             _ => Self::Manual,
         }
     }
@@ -201,6 +206,7 @@ impl SortMode {
             Self::Manual => "manual",
             Self::Recent => "recent",
             Self::Name => "name",
+            Self::Latency => "latency",
         }
     }
 
@@ -209,6 +215,7 @@ impl SortMode {
             Self::Manual => t(PageMsg::SortManual),
             Self::Recent => t(PageMsg::SortRecent),
             Self::Name => t(PageMsg::SortName),
+            Self::Latency => t(PageMsg::SortLatency),
         }
     }
 
@@ -227,7 +234,8 @@ impl SortMode {
         match self {
             Self::Manual => Self::Recent,
             Self::Recent => Self::Name,
-            Self::Name => Self::Manual,
+            Self::Name => Self::Latency,
+            Self::Latency => Self::Manual,
         }
     }
 }
@@ -348,6 +356,15 @@ pub fn page_hosts<'a>(
         SortMode::Name => {
             let mut matched = matched;
             matched.sort_by(|a, b| compare_names(&a.name, &b.name));
+            return matched;
+        }
+        SortMode::Latency => {
+            let mut matched = matched;
+            matched.sort_by(|a, b| {
+                crate::host_list_latency::sort_key(a)
+                    .cmp(&crate::host_list_latency::sort_key(b))
+                    .then_with(|| compare_names(&a.name, &b.name))
+            });
             return matched;
         }
         SortMode::Manual => {}
@@ -910,7 +927,12 @@ mod tests {
         assert_eq!(SortMode::parse(Some("name")), SortMode::Name);
         assert_eq!(SortMode::parse(Some("bogus")), SortMode::Manual);
         // 纯图标的排序按钮：当前方式写在悬停提示里。
-        for mode in [SortMode::Manual, SortMode::Recent, SortMode::Name] {
+        for mode in [
+            SortMode::Manual,
+            SortMode::Recent,
+            SortMode::Name,
+            SortMode::Latency,
+        ] {
             assert!(
                 mode.tooltip()
                     .starts_with(&format!("排序：{}", mode.label()))
@@ -985,7 +1007,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sort_button_cycles_manual_recent_name_manual() {
+    fn the_sort_button_cycles_manual_recent_name_latency_manual() {
         let mut mode = SortMode::Manual;
         let seen: Vec<_> = (0..4)
             .map(|_| {
@@ -998,8 +1020,8 @@ mod tests {
             [
                 SortMode::Recent,
                 SortMode::Name,
+                SortMode::Latency,
                 SortMode::Manual,
-                SortMode::Recent
             ]
         );
         assert_eq!(SortMode::Recent.label(), "最近打开");

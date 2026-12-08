@@ -129,6 +129,10 @@ pub struct HostStore {
     flat: bool,
     /// 主机 id → 连上之后探测出的系统 id（`biaoterm_core::ssh::os_probe`），主机图标用；只在本机。
     host_os: BTreeMap<i64, String>,
+    /// 主机 id → 状态采集缓存的规格（核数 / 内存 / 磁盘），列表信息行用；只在本机。
+    host_specs: BTreeMap<i64, biaoterm_core::store::host_specs::HostSpecs>,
+    /// 主机 id → 本机备注。
+    host_notes: BTreeMap<i64, String>,
     /// 主机树的虚线连接线开着没有。
     tree_guides: bool,
     /// 打不开库或读失败的原因（界面原样显示，不崩）。
@@ -165,6 +169,8 @@ impl HostStore {
             bars: BarSettings::default(),
             flat: false,
             host_os: BTreeMap::new(),
+            host_specs: BTreeMap::new(),
+            host_notes: BTreeMap::new(),
             tree_guides: true,
             error,
         }
@@ -228,6 +234,9 @@ impl HostStore {
         let proxies = read(&mut error, t(StoreMsg::ProxiesWhat), db.proxy_list());
         let forwards = read(&mut error, t(StoreMsg::ForwardsWhat), db.forward_list());
         let host_os = read(&mut error, t(StoreMsg::HostOsWhat), db.host_os_list());
+        let host_specs = read(&mut error, "主机规格", db.host_specs_list());
+        let host_notes = read(&mut error, "主机备注", db.host_notes_list());
+        let _ = crate::host_list_latency::load_probe_setting(db);
         let tree_guides = super::bar_settings::parse_bool(
             db.setting_get(TREE_GUIDES_KEY).ok().flatten().as_deref(),
             true,
@@ -274,6 +283,8 @@ impl HostStore {
         replace(&mut self.bars, Some(BarSettings::load(db)), &mut changed);
         replace(&mut self.flat, Some(flat), &mut changed);
         replace(&mut self.host_os, host_os, &mut changed);
+        replace(&mut self.host_specs, host_specs, &mut changed);
+        replace(&mut self.host_notes, host_notes, &mut changed);
         replace(&mut self.tree_guides, Some(tree_guides), &mut changed);
         changed
     }
@@ -501,6 +512,29 @@ impl HostStore {
             .get(&host.id)
             .map(String::as_str)
             .filter(|os| crate::os_icons::is_known(os))
+    }
+
+    /// 列表「信息」列：缓存的规格行；没有时是空串。
+    pub fn specs_line(&self, host_id: i64) -> String {
+        self.host_specs
+            .get(&host_id)
+            .map(|s| s.info_line())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_default()
+    }
+
+    pub fn note_of(&self, host_id: i64) -> Option<&str> {
+        self.host_notes
+            .get(&host_id)
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+    }
+
+    /// 表单写入入口（主机属性备注字段接上后会用到）。
+    #[allow(dead_code)]
+    pub fn set_host_note(&mut self, host_id: i64, note: &str) -> Result<(), String> {
+        let result = self.db()?.host_notes_set(host_id, note).map(|_| ());
+        self.after_write(result)
     }
 
     /// 主机树画不画虚线连接线（设置 → 外观，默认开）。

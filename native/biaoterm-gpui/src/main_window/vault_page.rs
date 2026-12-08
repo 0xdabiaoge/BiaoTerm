@@ -641,6 +641,9 @@ impl MainWindow {
         let id = host.id;
         let compact = density == Density::Compact;
         let selected = self.tree.selected_host == Some(id);
+        let latency_cell = crate::host_list_latency::cell(host);
+        let specs_line = self.store.specs_line(id);
+        let note = self.store.note_of(id).map(str::to_owned);
         let group_name = host
             .group_id
             .and_then(|gid| self.store.groups().iter().find(|g| g.id == gid))
@@ -732,8 +735,50 @@ impl MainWindow {
                             .typo(Role::Caption, tokens)
                             .font_family(crate::fonts::mono_text_family())
                             .child(detail),
-                    ),
+                    )
+                    .when(!specs_line.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .truncate()
+                                .typo(Role::Caption, tokens)
+                                .text_color(tokens.text_muted)
+                                .child(SharedString::from(specs_line.clone())),
+                        )
+                    })
+                    .when_some(note.clone(), |d, note| {
+                        d.child(
+                            div()
+                                .truncate()
+                                .typo(Role::Caption, tokens)
+                                .text_color(tokens.text_muted)
+                                .child(SharedString::from(note)),
+                        )
+                    }),
             )
+            .child({
+                let (label, color) = match &latency_cell {
+                    Some((text, level)) => {
+                        let color = match level {
+                            biaoterm_core::ssh::latency::Level::Good => tokens.good_text,
+                            biaoterm_core::ssh::latency::Level::Warn => tokens.caution,
+                            biaoterm_core::ssh::latency::Level::Bad => tokens.danger,
+                        };
+                        (SharedString::from(text.clone()), Some(color))
+                    }
+                    None => (SharedString::from("—"), None),
+                };
+                let mut cell = div()
+                    .flex_none()
+                    .typo(Role::Caption, tokens)
+                    .font_family(crate::fonts::mono_text_family())
+                    .child(label);
+                if let Some(color) = color {
+                    cell = cell.text_color(color);
+                } else {
+                    cell = cell.text_color(tokens.text_muted);
+                }
+                cell
+            })
             .when(compact && !has_badges, |d| {
                 d.child(self.card_buttons(host, compact, false, cx))
             });
@@ -816,6 +861,9 @@ impl MainWindow {
         let (density, narrow) = layout;
         let compact = density == Density::Compact;
         let selected = self.tree.selected_host == Some(id);
+        let latency_cell = crate::host_list_latency::cell(host);
+        let specs_line = self.store.specs_line(id);
+        let note = self.store.note_of(id).map(str::to_owned);
         let group_label = host
             .group_id
             .and_then(|gid| self.store.groups().iter().find(|g| g.id == gid))
@@ -878,6 +926,32 @@ impl MainWindow {
                         .into_any_element(),
                 },
             )
+            .child({
+                let (label, color) = match &latency_cell {
+                    Some((text, level)) => {
+                        let color = match level {
+                            biaoterm_core::ssh::latency::Level::Good => tokens.good_text,
+                            biaoterm_core::ssh::latency::Level::Warn => tokens.caution,
+                            biaoterm_core::ssh::latency::Level::Bad => tokens.danger,
+                        };
+                        (SharedString::from(text.clone()), Some(color))
+                    }
+                    None => (SharedString::from("—"), None),
+                };
+                let mut cell = div()
+                    .w(px(64.0))
+                    .flex_none()
+                    .truncate()
+                    .typo(Role::Caption, tokens)
+                    .font_family(crate::fonts::mono_text_family())
+                    .child(label);
+                if let Some(color) = color {
+                    cell = cell.text_color(color);
+                } else {
+                    cell = cell.text_color(tokens.text_muted);
+                }
+                cell
+            })
             .child(
                 div()
                     .flex_1()
@@ -887,13 +961,34 @@ impl MainWindow {
                     .child(SharedString::from(host.name.clone())),
             )
             .child(
-                div()
+                v_flex()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .typo(Role::Caption, tokens)
-                    .font_family(crate::fonts::mono_text_family())
-                    .child(SharedString::from(protocol_form::host_detail(host))),
+                    .child(
+                        div()
+                            .truncate()
+                            .typo(Role::Caption, tokens)
+                            .font_family(crate::fonts::mono_text_family())
+                            .child(SharedString::from(protocol_form::host_detail(host))),
+                    )
+                    .when(!specs_line.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .truncate()
+                                .typo(Role::Caption, tokens)
+                                .text_color(tokens.text_muted)
+                                .child(SharedString::from(specs_line.clone())),
+                        )
+                    })
+                    .when_some(note.clone(), |d, note| {
+                        d.child(
+                            div()
+                                .truncate()
+                                .typo(Role::Caption, tokens)
+                                .text_color(tokens.text_muted)
+                                .child(SharedString::from(note)),
+                        )
+                    }),
             )
             .child(div().w(px(56.0)).flex_none().child(badge(
                 protocol_form::protocol_tag(host.protocol.protocol),

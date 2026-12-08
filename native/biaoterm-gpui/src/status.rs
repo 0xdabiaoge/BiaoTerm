@@ -503,6 +503,45 @@ impl StatusHub {
     }
 }
 
+/// 把一次状态采样里的规格写进本机 `host_specs`（异步，失败只记日志）。
+fn persist_host_specs(host_id: i64, stats: &ServerStats) {
+    let specs = biaoterm_core::store::host_specs::specs_from_stats(stats);
+    if specs.is_empty() {
+        return;
+    }
+    // 进程内记住上一次写过的信息行，相同就不再开库。
+    static LAST: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<i64, String>>> =
+        std::sync::OnceLock::new();
+    let line = specs.info_line();
+    {
+        let map = LAST.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        let mut guard = map.lock().unwrap_or_else(|p| p.into_inner());
+        if guard.get(&host_id).map(String::as_str) == Some(line.as_str()) {
+            return;
+        }
+        guard.insert(host_id, line);
+    }
+    let db_path = biaoterm_core::store::db_path(&crate::settings::data_dir());
+    let Ok(runtime) = crate::ssh_backend::runtime() else {
+        return;
+    };
+    runtime.spawn(async move {
+        let _ = tokio::task::spawn_blocking(move || {
+            let db = match biaoterm_core::store::Database::open(&db_path) {
+                Ok(db) => db,
+                Err(err) => {
+                    tracing::debug!(%err, "写主机规格：开库失败");
+                    return;
+                }
+            };
+            if let Err(err) = db.host_specs_set(host_id, &specs) {
+                tracing::debug!(%err, "写主机规格失败");
+            }
+        })
+        .await;
+    });
+}
+
 /// 轮询器回调：只接受当前这一代的结果，旧轮询器迟到的直接丢掉。
 fn record_result(
     state: &Mutex<HubState>,
@@ -525,6 +564,7 @@ fn record_result(
             entry.snapshot.net_rate = status
                 .has_previous
                 .then_some((status.stats.net_rx_speed, status.stats.net_tx_speed));
+            persist_host_specs(host_id, &status.stats);
             entry.snapshot.status = Some(status);
             entry.snapshot.error = None;
             entry.snapshot.updated_at = Some(now);

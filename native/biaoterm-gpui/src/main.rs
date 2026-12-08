@@ -54,6 +54,7 @@ mod highlight;
 mod highlight_editor;
 mod host_activity;
 mod host_db;
+mod host_list_latency;
 mod host_os;
 mod hosts;
 mod i18n;

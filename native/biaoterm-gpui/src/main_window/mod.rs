@@ -336,6 +336,8 @@ pub struct MainWindow {
     pub(super) store: HostStore,
     /// 上一次看到的库版本（`PRAGMA data_version`）：变了才重读主机库（审查 M-14）。
     pub(super) db_version: Option<i64>,
+    /// 主机列表延迟列的版本：变了就重绘主机页。
+    pub(super) list_latency_version: u64,
     pub(super) tree: TreeState,
     pub(super) tree_query: Entity<InputState>,
     pub(super) vault_query: Entity<InputState>,
@@ -674,6 +676,7 @@ impl MainWindow {
             nav: ViewNav::restored(saved_view),
             store,
             db_version: None,
+            list_latency_version: 0,
             tree: TreeState {
                 width: window_state::clamp_tree_width(layout.tree_width, width_now),
                 collapsed: layout.tree_collapsed,
@@ -843,6 +846,16 @@ impl MainWindow {
             && self.active_editor_view().is_none();
         self.workspace
             .update(cx, |ws, _cx| ws.set_surface_shown(terminal_shown));
+        // 主机页可见：给已连接主机挂上列表延迟的 LatencyViewer，并刷新 TCP 探测目标。
+        let vault_shown = self.nav.view == MainView::Vault;
+        crate::host_list_latency::sync_vault_visible(self.store.hosts(), vault_shown);
+        let latency_ver = crate::host_list_latency::version();
+        if latency_ver != self.list_latency_version {
+            self.list_latency_version = latency_ver;
+            if vault_shown {
+                changed = true;
+            }
+        }
         // 终端内命令建议用的快捷命令快照（只读；没变就不动）。
         let suggest_sources: Vec<(&str, bool)> = self
             .store
