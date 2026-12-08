@@ -458,7 +458,7 @@ mod tests {
             advanced_open: true,
             ..closed
         };
-        assert_eq!(index_of(open, Row::Advanced(AdvRow::X11)), Some(9));
+        assert_eq!(index_of(open, Row::Advanced(AdvRow::X11)), Some(10));
         assert_eq!(index_of(open, Row::Name), Some(0));
         assert_eq!(index_of(closed, Row::Credentials), Some(4));
     }

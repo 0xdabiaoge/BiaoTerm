@@ -217,7 +217,7 @@ fn parsing_a_v1_package_without_the_key_gives_no_endpoints() {
 #[test]
 fn a_newer_package_than_this_version_is_still_refused() {
     let mut raw = json!({
-        "schema_version": 4, "device_id": "x", "created_at": 5
+        "schema_version": 5, "device_id": "x", "created_at": 5
     });
     raw["ai_endpoints"] = json!([]);
     let err = SyncSnapshot::parse(&serde_json::to_vec(&raw).unwrap()).unwrap_err();
@@ -225,8 +225,8 @@ fn a_newer_package_than_this_version_is_still_refused() {
         matches!(
             err,
             super::SyncError::FormatTooNew {
-                found: 4,
-                supported: 3
+                found: 5,
+                supported: 4
             }
         ),
         "{err:?}"
