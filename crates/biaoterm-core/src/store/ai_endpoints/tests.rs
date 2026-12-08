@@ -374,7 +374,10 @@ fn upgrading_from_version_twelve_adds_the_table_without_touching_other_data() {
         .unwrap();
     }
     let db = Database::open(&path).expect("升级");
-    assert_eq!(db.schema_version().unwrap(), 13);
+    assert_eq!(
+        db.schema_version().unwrap(),
+        crate::store::db::MIGRATIONS.last().map(|m| m.0).unwrap()
+    );
     assert_eq!(db.identity_list().unwrap().len(), 1);
     assert!(db.ai_endpoint_list().unwrap().is_empty());
 }
