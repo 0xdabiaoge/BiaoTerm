@@ -1,0 +1,31 @@
+.TH BIATERM 1 "" "BiaoTerm" "User Commands"
+.SH NAME
+biaoterm \- SSH, SFTP and serial terminal client
+.SH SYNOPSIS
+.B biaoterm
+.RB [ \-\-version | \-V ]
+.SH DESCRIPTION
+.B BiaoTerm
+is a native graphical SSH client with a terminal workspace, SFTP file management, remote editing, port forwarding and X11 forwarding.
+Telnet and serial connections are also supported.
+.PP
+Without arguments the application window opens.
+.SH OPTIONS
+.TP
+.BR \-\-version ", " \-V
+Print the program name and version, then exit.
+.SH ENVIRONMENT
+.TP
+.B BIATERM_DATA_DIR
+Directory for hosts, settings and the credential store.
+Default: \fB$XDG_DATA_HOME/BiaoTerm\fR (usually \fB~/.local/share/BiaoTerm\fR).
+.SH FILES
+.TP
+.I /usr/lib/biaoterm/biaoterm-mcp
+Tool bridge for external AI agents.
+It must stay in the same directory as
+.BR biaoterm .
+.SH SEE ALSO
+Project page: https://github.com/0xdabiaoge/BiaoTerm
+.SH LICENSE
+GPL-3.0-or-later.

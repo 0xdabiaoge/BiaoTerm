@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Version=1.4
+Name=BiaoTerm
+GenericName=SSH Client
+GenericName[zh_CN]=SSH 客户端
+Comment=SSH, SFTP and serial terminal client
+Comment[zh_CN]=SSH、SFTP 与串口终端客户端
+TryExec=/usr/bin/biaoterm
+Exec=/usr/bin/biaoterm
+Icon=app.biaoterm.BiaoTerm
+Terminal=false
+Categories=System;TerminalEmulator;Network;
+Keywords=ssh;sftp;terminal;telnet;serial;remote;shell;console;
+Keywords[zh_CN]=ssh;sftp;终端;串口;远程;
+StartupNotify=true
+StartupWMClass=app.biaoterm.BiaoTerm

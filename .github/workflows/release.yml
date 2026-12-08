@@ -1,0 +1,1214 @@
+# BiaoTerm 发版：推 v* tag 后取 main 上同一提交的 CI 产物，签名、发布 Release。
+#
+# 流程（11-10 起；之前的版本在发版里把同一个提交重新编译一遍，约 25 分钟）：
+#   verify   （ubuntu）校验 tag / 版本号 / 提交在 main 上 / 更新说明（中文 <版本>.md 加英文 <版本>.en.md 两份）/ 公钥 / Release 还不存在，
+#            再锁定这个提交在 main 上那一次 CI 运行（ci.yml、push 事件、main 分支、提交号一致、整次运行成功，只能有一次），
+#            并按名字找出它的六个产物（biaoterm-windows、biaoterm-linux、biaoterm-linux-aarch64、biaoterm-macos、
+#            biaoterm-macos-x64、biaoterm-release-tool-windows），记下各自的 artifact ID，核对没过期、属于这次运行和这个提交。
+#            缺任何一个就失败，不会拿"最近一次成功的产物"凑数。
+#   macos-sign（macos-latest，release 环境，arm64 / x64 各跑一次）取回 CI 的 macOS zip（受控重建时取本次 macos / macos-x64
+#            任务刚打的）-> 解开、核对版本 / Bundle ID / 架构 -> 用 Developer ID Application 重签（hardened runtime + 安全时间戳）
+#            -> 提交 Apple 公证 -> staple -> 重新压成同名 zip，解回临时目录再验一遍用户拿到的那份 -> 上传 biaoterm-macos-signed-<架构>。
+#            Apple 密钥（五个）都没配时跳过重签、公证，把 CI 的 ad-hoc 签名 zip 原样放行（带警告）；只配一部分则失败。
+#            证书和 Apple 账号只有这个任务引用；它不碰更新私钥，也不创建 Release。
+#   release  （windows-latest，release 环境）按 run ID + artifact ID 取回六个 Windows / Linux 包和签名工具，两个 macOS 包取本次
+#            macos-sign 的产物 -> 核对文件清单、版本、平台
+#            （macOS 的两个 zip 还要核对顶层目录、Info.plist 里的版本和标识、两个程序是 arm64 / x86_64 的 Mach-O）->
+#            用更新私钥给 Windows / Linux 的包签名并自检 -> latest.json / SHA256SUMS.txt / Release 正文 -> gh release create。
+#            只有这个任务拿得到更新私钥。两个 macOS 的 zip 由 macos-sign 处理：配了 Apple 密钥时用 Developer ID 签名、公证并 staple，没配时是 CI 的 ad-hoc 原包；
+#            都不用更新私钥签名、不进 latest.json，只写进 SHA256SUMS.txt 和 Release 正文，并作为 Release 资产上传。
+#   linux / linux-aarch64 / windows / macos / macos-x64：只在"受控重建"（手动触发并勾选 rebuild）时运行，
+#            从 tag 指向的提交重新编译，代替 CI 产物。
+#            用在 CI 产物已过期、原 CI 运行又超过 30 天不能重跑的时候；其余时候不跑。
+# CI 产物过期时：在 Actions 页对**原来那次** CI 运行点 Re-run（保留原提交和 ref），通过后再重跑发版。
+#   不要在 main 上另点 Run workflow：那会编当时最新的 main，不是这个提交。
+# 改版本号、写更新说明、打 tag 的步骤见 docs/RELEASING.md（先 scripts/bump-version.ps1，提交推 main，等 CI 通过，再推 tag）。
+#
+# 密钥：都放在仓库的 `release` 环境（Settings -> Environments -> release）里。
+#   更新签名（Windows / Linux 包用，只有 release 任务引用）：
+#   BIATERM_UPDATER_KEY            私钥文件全文
+#   BIATERM_UPDATER_KEY_PASSWORD   私钥口令
+#   Developer ID 与公证（只有 macos-sign 任务引用；可选，要么五个全配，要么全不配）：
+#   MACOS_CERT_P12_BASE64          Developer ID Application 证书 + 私钥（连同证书链）导出的 .p12 的 base64
+#   MACOS_CERT_PASSWORD            导出 .p12 时设的密码
+#   APPLE_ID                       Apple Developer 账号邮箱
+#   APPLE_TEAM_ID                  10 位 Team ID
+#   APPLE_APP_PASSWORD             App 专用密码（不是账号登录密码）
+#   五个都没配：macOS 的 zip 不重签、不公证，原样用 CI 里 ad-hoc 签名的那份，发版日志里给出警告；五个都配：签名 + 公证 + staple；
+#   只配了一部分：macos-sign 失败并点名缺哪几个，不会悄悄发出未签名的包。
+# 更新私钥只暴露给 release 任务里"写私钥文件"和"签名"两个步骤；编译、跑测试的任务和步骤环境里没有任何密钥。
+# 日志里不打印私钥、口令和证书内容（GitHub 会对 Secret 打码，这里也不 echo，签名工具不开详细输出）。
+# 演练（dry_run）：前面全部照做，更新签名用现场生成的临时密钥，不碰更新私钥，也不创建 Release。
+#   macOS：配了 Apple 密钥时，重签、公证和 staple 在演练里照做（正式证书、真的提交给 Apple）：这条路径本身就是演练要验证的，它不涉及更新私钥；
+#   没配时演练同样走"原样放行"路径。
+#
+# 第三方 action 一律钉 commit SHA；能用 gh 做的事不引入新的 action。
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # 重跑 / 补发 / 演练：从 main 分支触发。
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的 tag（例如 v0.4.0；必须已经存在，且在 main 上）。演练时可以改填下面的 commit"
+        required: false
+        type: string
+      dry_run:
+        description: "演练：取产物、核对、用临时密钥签名，但不碰正式私钥、不创建 Release"
+        required: false
+        type: boolean
+        default: false
+      commit:
+        description: "只用于演练、且没填 tag 时：main 上的完整 40 位提交号"
+        required: false
+        type: string
+      rebuild:
+        description: "受控重建：CI 产物已过期且原 CI 运行超过 30 天不能重跑时，从 tag 指向的提交重新编译"
+        required: false
+        type: boolean
+        default: false
+
+# 默认什么权限都不给；各 job 按需声明（只有 release 要 contents: write）。
+permissions: {}
+
+# 同一个 tag 只跑一个；后来的排队等着，不取消正在进行的发版。
+concurrency:
+  group: release-${{ github.event_name == 'push' && github.ref_name || inputs.tag || inputs.commit }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  # 推 tag 触发时是那个 tag；手动触发时是输入的 tag（演练按提交跑时为空）。
+  TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+  DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+  REBUILD: ${{ inputs.rebuild == true && 'true' || 'false' }}
+  INPUT_COMMIT: ${{ inputs.commit }}
+
+jobs:
+  # 早失败的校验，加上"main 上的 CI 已通过"这道闸，并锁定要用的 CI 运行和产物。它失败，后面什么都不做。
+  verify:
+    name: 校验（tag、版本、CI 运行和产物）
+    # 手动触发只接受从 main 触发：别的分支上的工作流文件可能被改过。
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      commit: ${{ steps.check.outputs.commit }}
+      rebuild: ${{ steps.check.outputs.rebuild }}
+      ci_run_id: ${{ steps.check.outputs.ci_run_id }}
+      windows_artifact_id: ${{ steps.check.outputs.windows_artifact_id }}
+      linux_artifact_id: ${{ steps.check.outputs.linux_artifact_id }}
+      linux_aarch64_artifact_id: ${{ steps.check.outputs.linux_aarch64_artifact_id }}
+      macos_artifact_id: ${{ steps.check.outputs.macos_artifact_id }}
+      macos_x64_artifact_id: ${{ steps.check.outputs.macos_x64_artifact_id }}
+      tool_artifact_id: ${{ steps.check.outputs.tool_artifact_id }}
+
+    steps:
+      - name: 取代码（要完整历史，用来核对提交在 main 上）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.TAG != '' && format('refs/tags/{0}', env.TAG) || inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 校验 tag、版本号、更新说明、公钥，锁定 main 上的 CI 运行和产物
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          fail() { echo "$1" >&2; exit 1; }
+
+          # 1. 发布对象：推 tag / 手动给 tag 时是 tag 指向的提交；只有演练可以不给 tag、直接给提交号。
+          if [ -n "$TAG" ] && [ -n "$INPUT_COMMIT" ]; then fail "tag 和 commit 只能给一个。"; fi
+          head=$(git rev-parse HEAD)
+          if [ -n "$TAG" ]; then
+            re='^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.]*)?)$'
+            [[ $TAG =~ $re ]] || fail "tag 要写成 vX.Y.Z（可带 -rc.1 这类后缀）：$TAG"
+            tag_version=${BASH_REMATCH[1]}
+            tag_commit=$(git rev-parse "refs/tags/$TAG^{commit}")
+            [ "$head" = "$tag_commit" ] || fail "检出的提交 $head 不是 tag $TAG 指向的提交 $tag_commit。"
+          else
+            [ "$DRY_RUN" = true ] || fail "正式发布必须给 tag。"
+            [[ $INPUT_COMMIT =~ ^[0-9a-f]{40}$ ]] || fail "演练不给 tag 时，commit 要填 main 上的完整 40 位提交号：$INPUT_COMMIT"
+            [ "$head" = "$INPUT_COMMIT" ] || fail "检出的提交 $head 不是输入的 $INPUT_COMMIT。"
+          fi
+          git merge-base --is-ancestor "$head" origin/main || fail "提交 $head 不在 main 上：先把它合进 main，再在 main 的提交上打 tag。"
+
+          # 2. 两个工作区的版本号一致；给了 tag 时还要等于 tag 去掉 v（程序里显示的版本、包的文件名都来自它）。
+          version=""
+          for manifest in native/Cargo.toml Cargo.toml; do
+            declared=$(awk '
+              /^\[workspace\.package\]/ { in_section = 1; next }
+              /^\[/ { in_section = 0 }
+              in_section && /^[[:space:]]*version[[:space:]]*=/ { gsub(/^[^"]*"|"[^"]*$/, ""); print; exit }
+            ' "$manifest")
+            [ -n "$declared" ] || fail "$manifest 里读不到 [workspace.package] 的 version。"
+            [ -z "$version" ] || [ "$declared" = "$version" ] || fail "两个工作区的版本号不一致：$declared / $version。"
+            version=$declared
+          done
+          if [ -n "$TAG" ] && [ "$version" != "$tag_version" ]; then
+            fail "tag 是 $TAG，但 Cargo.toml 的版本是 $version。先用 scripts/bump-version.ps1 改版本号并提交。"
+          fi
+
+          # 3. 每个版本两份更新说明：中文 <版本>.md（latest.json 的 notes，老客户端只认它）和英文 <版本>.en.md
+          #    （GitHub Release 正文、latest.json 的 notes_en），缺哪份都在这里失败。
+          notes="docs/release-notes/$version.md"
+          if [ ! -s "$notes" ] || [ -z "$(tr -d '[:space:]' < "$notes")" ]; then fail "缺少或是空的：$notes。"; fi
+          notes_en="docs/release-notes/$version.en.md"
+          if [ ! -s "$notes_en" ] || [ -z "$(tr -d '[:space:]' < "$notes_en")" ]; then
+            fail "缺少或是空的英文更新说明：$notes_en。每次发版要准备两份更新说明：$version.md（中文）和 $version.en.md（英文），写法见 docs/release-notes/README.md。"
+          fi
+          pubkey=$(sed -n 's/.*"pubkey"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' native/biaoterm-update/updater.json | head -1)
+          if [ -z "$pubkey" ] || [[ ${pubkey^^} == PLACEHOLDER* ]]; then fail "native/biaoterm-update/updater.json 的 pubkey 还是占位值。"; fi
+          if [ -n "$TAG" ] && [ "$DRY_RUN" != true ] && gh release view "$TAG" > /dev/null 2>&1; then
+            fail "tag $TAG 的 Release 已经存在，不会覆盖。要重发请先删掉那个 Release（以及里面的附件）。"
+          fi
+
+          # 4. 锁定 CI 运行：本仓库、ci.yml、push 事件、main 分支、提交号一致，而且只能有一次。门禁不在发版里重跑，
+          #    受控重建也要求它通过。不认手动触发（workflow_dispatch）的 CI：那种运行编的是触发时的 main。
+          runs=$(gh api -X GET "repos/$GH_REPO/actions/workflows/ci.yml/runs" -f head_sha="$head" -f branch=main -f event=push -f per_page=100)
+          matching=$(jq -c --arg sha "$head" --arg repo "$GH_REPO" '[.workflow_runs[]
+            | select(.head_sha == $sha and .event == "push" and .head_branch == "main"
+                     and .path == ".github/workflows/ci.yml"
+                     and .repository.full_name == $repo and .head_repository.full_name == $repo)]' <<<"$runs")
+          count=$(jq length <<<"$matching")
+          [ "$count" -gt 0 ] || fail "提交 $head 在 main 上没有推送触发的 CI 运行（ci.yml）。先把它推到 main，等 CI 跑完并通过。"
+          [ "$count" -eq 1 ] || fail "提交 $head 在 main 上有 $count 次推送触发的 CI 运行（$(jq -r 'map(.id | tostring) | join(", ")' <<<"$matching")），不知道该用哪一次，停下来人工确认。"
+          run=$(jq -c '.[0]' <<<"$matching")
+          run_id=$(jq -r .id <<<"$run")
+          run_url=$(jq -r .html_url <<<"$run")
+          run_attempt=$(jq -r .run_attempt <<<"$run")
+          status=$(jq -r .status <<<"$run")
+          conclusion=$(jq -r '.conclusion // "none"' <<<"$run")
+          created=$(jq -r .created_at <<<"$run")
+          echo "CI 运行：$run_url（第 $run_attempt 次尝试），$status/$conclusion，创建于 $created"
+          if [ "$status" != completed ] || [ "$conclusion" != success ]; then
+            fail "这次 CI 运行不是整次成功（$status/$conclusion）。没跑完就等它跑完；失败了先修好，或在 Actions 页对这次运行点 Re-run（保留原提交和 ref）。不要在 main 上另点 Run workflow：那会编当时最新的 main，不是这个提交。"
+          fi
+          age_days=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 86400 ))
+
+          # 5. 锁定产物：每个名字在这次运行里必须恰好有一个没过期、属于这次运行和这个提交的；不挑别的运行的产物凑数。
+          if [ "$REBUILD" = true ]; then
+            echo "受控重建：不用 CI 产物，下面的 linux / linux-aarch64 / windows / macos / macos-x64 任务从这个提交重新编译。"
+          else
+            arts=$(gh api -X GET "repos/$GH_REPO/actions/runs/$run_id/artifacts" -f per_page=100)
+            for pair in windows:biaoterm-windows linux:biaoterm-linux linux_aarch64:biaoterm-linux-aarch64 macos:biaoterm-macos macos_x64:biaoterm-macos-x64 tool:biaoterm-release-tool-windows; do
+              key=${pair%%:*}; name=${pair#*:}
+              all=$(jq -c --arg n "$name" '[.artifacts[] | select(.name == $n)]' <<<"$arts")
+              live=$(jq -c --argjson id "$run_id" --arg sha "$head" '[.[]
+                | select(.expired == false and .workflow_run.id == $id and .workflow_run.head_sha == $sha and .size_in_bytes > 0)]' <<<"$all")
+              if [ "$(jq length <<<"$live")" -eq 1 ]; then
+                id=$(jq -r '.[0].id' <<<"$live")
+                echo "${key}_artifact_id=$id" >> "$GITHUB_OUTPUT"
+                echo "产物 $name：artifact $id（$(jq -r '.[0].size_in_bytes' <<<"$live") 字节，$(jq -r '.[0].expires_at' <<<"$live") 过期）"
+                continue
+              fi
+              [ "$(jq length <<<"$live")" -eq 0 ] || fail "CI 运行 $run_url 里有不止一个可用的产物 $name，停下来人工确认。"
+              if [ "$(jq length <<<"$all")" -eq 0 ]; then
+                fail "CI 运行 $run_url 里没有产物 $name：这次运行早于「CI 上传发版产物」的改动，重跑原运行也只会按当时的 ci.yml 来。改用受控重建：Run workflow，输入 $TAG，勾选 rebuild。"
+              fi
+              if [ "$age_days" -lt 30 ]; then
+                fail "产物 $name 已过期。在 Actions 页打开 $run_url，点 Re-run all jobs（保留原提交和 ref，重新生成产物），通过后再重跑这次发版。不要在 main 上另点 Run workflow：那会编另一个提交。"
+              fi
+              fail "产物 $name 已过期，原 CI 运行已经 $age_days 天，GitHub 不允许重跑超过 30 天的运行。改用受控重建：Run workflow，输入 $TAG，勾选 rebuild。"
+            done
+          fi
+
+          {
+            echo "version=$version"
+            echo "commit=$head"
+            echo "rebuild=$REBUILD"
+            echo "ci_run_id=$run_id"
+          } >> "$GITHUB_OUTPUT"
+          echo "版本 $version，提交 $head，CI 运行 $run_id：校验通过。"
+
+  # 受控重建用：Linux 包在 ubuntu-22.04 上编（glibc 2.35 基线）。这个任务只读代码、不使用环境和密钥；它产出的两个文件由下面的
+  # release 任务取回后签名。和 windows 任务并行。平时（用 CI 产物）不跑。
+  linux:
+    name: 受控重建 Linux 包（ubuntu-22.04）
+    needs: verify
+    if: needs.verify.outputs.rebuild == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+
+    steps:
+      - name: 取代码（verify 锁定的提交）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+
+      - name: 版本号
+        run: echo "VERSION=${{ needs.verify.outputs.version }}" >> "$GITHUB_ENV"
+
+      - name: 装系统依赖（scripts/linux-build-deps.sh）
+        run: ./scripts/linux-build-deps.sh
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: release-linux
+
+      - name: 打 deb + tar.gz（完整 release 编译）
+        env:
+          BIATERM_PKG_REQUIRE_CHECKS: "1"
+        run: |
+          ./scripts/package-linux.sh --out-dir "dist/linux/$VERSION"
+          test -f "dist/linux/$VERSION/BiaoTerm-$VERSION-linux-x86_64.deb"
+          test -f "dist/linux/$VERSION/BiaoTerm-$VERSION-linux-x86_64.tar.gz"
+
+      - name: 容器里装一遍（debian:12、ubuntu:22.04）
+        run: ./scripts/linux-container-check.sh "dist/linux/$VERSION/BiaoTerm-$VERSION-linux-x86_64.deb"
+
+      - name: 上传 Linux 包（给 release 任务签名用）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-linux-release
+          path: |
+            dist/linux/${{ env.VERSION }}/BiaoTerm-${{ env.VERSION }}-linux-x86_64.deb
+            dist/linux/${{ env.VERSION }}/BiaoTerm-${{ env.VERSION }}-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+
+  # 受控重建用：Linux ARM64 包在 ubuntu-22.04-arm 上编（glibc 2.35 基线）。只读代码、不使用环境和密钥。
+  linux-aarch64:
+    name: 受控重建 Linux ARM64 包（ubuntu-22.04-arm）
+    needs: verify
+    if: needs.verify.outputs.rebuild == 'true'
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 150
+    permissions:
+      contents: read
+
+    steps:
+      - name: 取代码（verify 锁定的提交）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+
+      - name: 版本号
+        run: echo "VERSION=${{ needs.verify.outputs.version }}" >> "$GITHUB_ENV"
+
+      - name: 装系统依赖（scripts/linux-build-deps.sh）
+        run: ./scripts/linux-build-deps.sh
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: release-linux-aarch64
+
+      - name: 打 aarch64 deb + tar.gz（完整 release 编译）
+        env:
+          BIATERM_PKG_REQUIRE_CHECKS: "1"
+        run: |
+          ./scripts/package-linux.sh --arch aarch64 --out-dir "dist/linux-aarch64/$VERSION"
+          test -f "dist/linux-aarch64/$VERSION/BiaoTerm-$VERSION-linux-aarch64.deb"
+          test -f "dist/linux-aarch64/$VERSION/BiaoTerm-$VERSION-linux-aarch64.tar.gz"
+
+      - name: 容器里装一遍（debian:12、ubuntu:22.04 arm64）
+        run: ./scripts/linux-container-check.sh "dist/linux-aarch64/$VERSION/BiaoTerm-$VERSION-linux-aarch64.deb"
+
+      - name: 上传 Linux ARM64 包（给 release 任务签名用）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-linux-aarch64-release
+          path: |
+            dist/linux-aarch64/${{ env.VERSION }}/BiaoTerm-${{ env.VERSION }}-linux-aarch64.deb
+            dist/linux-aarch64/${{ env.VERSION }}/BiaoTerm-${{ env.VERSION }}-linux-aarch64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # 受控重建用：Windows 安装包和免安装版 zip（build.ps1 一次打出两个），再编签名工具。只读代码、拿不到私钥；和 linux 并行。
+  windows:
+    name: 受控重建 Windows 安装包（windows-latest）
+    needs: verify
+    if: needs.verify.outputs.rebuild == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+
+    steps:
+      - name: 取代码（verify 锁定的提交）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+
+      - name: 版本号
+        shell: pwsh
+        run: '"VERSION=${{ needs.verify.outputs.version }}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append'
+
+      # 版本由 rust-toolchain.toml 固定；无参数的 rustup toolchain install 就是按那个文件安装。
+      - name: 装 Rust（按 rust-toolchain.toml，MSVC）
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: release
+
+      # 镜像里没有时下载固定版本的官方 zip 并核对 SHA-256，不走 Chocolatey（原因见脚本开头）。
+      - name: 装 NSIS（runner 镜像里没有时才装）
+        shell: pwsh
+        run: ./scripts/install-nsis.ps1
+
+      - name: 打安装包
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE "dist\$env:VERSION"
+          ./native/installer/build.ps1 -OutDir $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = Join-Path $out "BiaoTerm-Setup-$env:VERSION.exe"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "没有找到预期的安装包：$installer" }
+          $portable = Join-Path $out "BiaoTerm-$env:VERSION-windows-x64-portable.zip"
+          if (-not (Test-Path -LiteralPath $portable -PathType Leaf)) { throw "没有找到预期的免安装版：$portable" }
+
+      - name: 编签名工具（release_tool）
+        run: cargo build --manifest-path native/Cargo.toml --release --locked -p biaoterm-update --example release_tool
+
+      - name: 上传安装包和免安装版（给 release 任务签名用）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-windows-release
+          path: |
+            dist/${{ env.VERSION }}/BiaoTerm-Setup-${{ env.VERSION }}.exe
+            dist/${{ env.VERSION }}/BiaoTerm-${{ env.VERSION }}-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: 上传签名工具
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-release-tool-rebuild
+          path: native/target/release/examples/release_tool.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # 受控重建用：macOS（Apple Silicon）的 .app 压成 zip（build-app.sh；只有 ad-hoc 签名）。只读代码、拿不到私钥和环境；
+  # 和 linux / windows 并行。它产出的 zip 由下面的 macos-sign 任务重签、公证，再交给 release 放进 Release（不进 latest.json）。
+  macos:
+    name: 受控重建 macOS 包（macos-latest）
+    needs: verify
+    if: needs.verify.outputs.rebuild == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    steps:
+      - name: 取代码（verify 锁定的提交）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+
+      - name: 版本号
+        run: echo "VERSION=${{ needs.verify.outputs.version }}" >> "$GITHUB_ENV"
+
+      # 在编译之前核对：检出的 native/Cargo.toml 的版本就是 verify 锁定的版本（build-app.sh 按它给 zip 和 Info.plist 定版本）。
+      - name: 核对版本号
+        run: |
+          set -euo pipefail
+          declared=$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' native/Cargo.toml | head -1)
+          if [ "$declared" != "$VERSION" ]; then
+            echo "native/Cargo.toml 的版本是 '$declared'，不是 verify 锁定的 '$VERSION'。" >&2
+            exit 1
+          fi
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin
+          rustc --version
+
+      # biaoterm-mcp 在根工作区，build-app.sh 现编，所以两个 target 都缓存。
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: release-macos
+
+      - name: 打 .app 并压成 zip（完整 release 编译）
+        run: |
+          set -euo pipefail
+          bash native/installer/macos/build-app.sh
+          test -f "native/target/dist/BiaoTerm-$VERSION-macos-arm64.zip"
+
+      - name: 上传 macOS 包（给 release 任务核对、放进 Release 用）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-macos-release
+          path: native/target/dist/BiaoTerm-${{ env.VERSION }}-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # 受控重建用：macOS Intel 的 .app 压成 zip（build-app.sh --arch x64；只有 ad-hoc 签名，之后由 macos-sign 重签、公证）。
+  # 只读代码、拿不到私钥和环境。
+  macos-x64:
+    name: 受控重建 macOS Intel 包（macos-15-intel）
+    needs: verify
+    if: needs.verify.outputs.rebuild == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    steps:
+      - name: 取代码（verify 锁定的提交）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+
+      - name: 版本号
+        run: echo "VERSION=${{ needs.verify.outputs.version }}" >> "$GITHUB_ENV"
+
+      - name: 核对版本号
+        run: |
+          set -euo pipefail
+          declared=$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' native/Cargo.toml | head -1)
+          if [ "$declared" != "$VERSION" ]; then
+            echo "native/Cargo.toml 的版本是 '$declared'，不是 verify 锁定的 '$VERSION'。" >&2
+            exit 1
+          fi
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-apple-darwin
+          rustc --version
+
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: release-macos-x64
+
+      - name: 打 Intel .app 并压成 zip（完整 release 编译）
+        run: |
+          set -euo pipefail
+          bash native/installer/macos/build-app.sh --arch x64
+          test -f "native/target/dist/BiaoTerm-$VERSION-macos-x64.zip"
+
+      - name: 上传 macOS Intel 包（给 release 任务核对、放进 Release 用）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-macos-x64-release
+          path: native/target/dist/BiaoTerm-${{ env.VERSION }}-macos-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # 发版用的 macOS 包：arm64 / x64 各一份。五个 Apple 密钥全配时签名并公证；全不配时原样使用 CI 的 ad-hoc 签名 zip（并给出警告）；
+  # 只配一部分则失败。以下描述的是全配时的流程。取 CI 的 zip（受控重建时取 macos / macos-x64 任务刚打的），解开后丢掉 ad-hoc 签名，
+  # 用 Developer ID Application 重签（hardened runtime + 安全时间戳）、提交 Apple 公证、staple，再压回同名 zip。
+  # 证书和 Apple 账号都要用，所以这个任务进 release 环境；它不碰更新私钥，也不创建 Release。
+  # 交给 release 任务的是"解压出来就能直接打开"的那份：release 只按结构核对，不再改 macOS 包。
+  # 签名、公证都不需要和包同架构的机器，两份都在 macos-latest 上做。
+  macos-sign:
+    name: macOS 包：Developer ID 签名与公证，未配置密钥时原样放行（${{ matrix.arch }}）
+    needs: [verify, macos, macos-x64]
+    # 和 release 一样：手动触发只接受从 main 触发；受控重建时要求两个 macOS 编译任务都成功。
+    if: >-
+      !cancelled()
+      && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+      && needs.verify.result == 'success'
+      && (needs.verify.outputs.rebuild != 'true'
+          || (needs.macos.result == 'success' && needs.macos-x64.result == 'success'))
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: arm64
+            lipo: arm64
+            ci_artifact: macos_artifact_id
+            rebuild_artifact: biaoterm-macos-release
+          - arch: x64
+            lipo: x86_64
+            ci_artifact: macos_x64_artifact_id
+            rebuild_artifact: biaoterm-macos-x64-release
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      LIPO_ARCH: ${{ matrix.lipo }}
+
+    steps:
+      # 平时按 verify 锁定的 run ID + artifact ID 取 CI 产物（和 release 任务取 Windows / Linux 包的方式一致）。
+      - name: 取回 macOS 包（CI 产物）
+        if: needs.verify.outputs.rebuild != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs[matrix.ci_artifact] }}
+          run-id: ${{ needs.verify.outputs.ci_run_id }}
+          github-token: ${{ github.token }}
+          path: macos-dist
+          # 按 artifact ID 取时 download-artifact 会把文件放进 macos-dist/<产物名>/ 子目录；
+          # 下一步只认 macos-dist/ 下面的那个 zip，所以要平铺。这里只取一个产物，不会和别的文件混在一起。
+          merge-multiple: true
+
+      - name: 取回 macOS 包（受控重建）
+        if: needs.verify.outputs.rebuild == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ matrix.rebuild_artifact }}
+          path: macos-dist
+
+      # 重签之前先确认拿到的是这个版本、这个架构的包，别把别的版本 / 架构签上 Developer ID 发出去。
+      - name: 解开 zip，核对版本、Bundle ID 和架构
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="macos-dist/BiaoTerm-${VERSION}-macos-${ARCH}.zip"
+          [ -f "$ZIP" ] || { echo "找不到 ${ZIP}。" >&2; exit 1; }
+          others=$(find macos-dist -type f ! -path "$ZIP" -print)
+          [ -z "$others" ] || { echo "取回的产物里多了别的文件：${others}" >&2; exit 1; }
+
+          WORK="$RUNNER_TEMP/macos-sign"
+          rm -rf "$WORK"
+          mkdir -p "$WORK/app"
+          ditto -x -k "$ZIP" "$WORK/app"
+
+          APP="$WORK/app/BiaoTerm.app"
+          [ -d "$APP" ] || { echo "zip 里没有 BiaoTerm.app。" >&2; exit 1; }
+          stray=$(find "$WORK/app" -mindepth 1 -maxdepth 1 ! -name 'BiaoTerm.app' -print)
+          [ -z "$stray" ] || { echo "zip 顶层有 BiaoTerm.app 以外的内容：${stray}" >&2; exit 1; }
+
+          plist="$APP/Contents/Info.plist"
+          [ -f "$plist" ] || { echo "缺少 Info.plist。" >&2; exit 1; }
+          declared=$(plutil -extract CFBundleShortVersionString raw -o - "$plist")
+          [ "$declared" = "$VERSION" ] || { echo "Info.plist 的版本是 '${declared}'，不是 '${VERSION}'。" >&2; exit 1; }
+          bundle_id=$(plutil -extract CFBundleIdentifier raw -o - "$plist")
+          [ "$bundle_id" = 'app.biaoterm.BiaoTerm' ] || { echo "Info.plist 的 Bundle ID 是 '${bundle_id}'。" >&2; exit 1; }
+
+          # .app 里只应该有这两个可执行文件；多出来的代码不会被下面的签名覆盖，公证会拒，所以这里先挡住。
+          extra=$(find "$APP/Contents/MacOS" -type f ! -name BiaoTerm ! -name biaoterm-mcp -print)
+          [ -z "$extra" ] || { echo "Contents/MacOS 里有预期以外的文件：${extra}" >&2; exit 1; }
+          [ ! -e "$APP/Contents/Frameworks" ] || { echo ".app 里出现了 Frameworks 目录，签名步骤要先跟着改。" >&2; exit 1; }
+          for bin in "$APP/Contents/MacOS/BiaoTerm" "$APP/Contents/MacOS/biaoterm-mcp"; do
+            [ -f "$bin" ] || { echo "缺少 ${bin}。" >&2; exit 1; }
+            archs=$(lipo -archs "$bin")
+            [ "$archs" = "$LIPO_ARCH" ] || { echo "$(basename "$bin") 的架构是 '${archs}'，期望 '${LIPO_ARCH}'。" >&2; exit 1; }
+          done
+          echo "核对通过：版本 ${VERSION}，${LIPO_ARCH}。"
+
+      # 判定签名模式。secrets 不能直接写进 if:，所以经 env 传进来判断；只输出缺了哪几个的名字，不输出值。
+      # 五个都没配 = 不签名发布；五个都配 = 签名并公证；只配了一部分 = 配置错误，整次失败，不悄悄发出未签名的包。
+      - name: 判定签名模式（五个 Apple 密钥全有 / 全无）
+        id: mode
+        shell: bash
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          set_count=0
+          for name in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+            if [ -n "${!name:-}" ]; then
+              set_count=$((set_count + 1))
+            else
+              missing="${missing} ${name}"
+            fi
+          done
+          if [ "$set_count" -eq 5 ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "五个 Apple 密钥都已配置：Developer ID 签名并公证。"
+          elif [ "$set_count" -eq 0 ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::release 环境里没有配置 Apple 密钥：macOS 的 zip 只有 ad-hoc 签名，没有 Developer ID 签名，也没有公证。"
+          else
+            echo "release 环境里的 Apple 密钥只配了一部分，缺少：${missing}。要么全配（签名并公证），要么全不配（不签名发布）。" >&2
+            exit 1
+          fi
+
+      # 证书只在这个临时钥匙串里，任务结束（成功或失败）由最后一步 always() 删掉。
+      - name: 导入 Developer ID 证书（临时钥匙串）
+        if: steps.mode.outputs.signed == 'true'
+        shell: bash
+        env:
+          CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "${CERT_P12_BASE64:-}" ] || { echo "release 环境里缺少 MACOS_CERT_P12_BASE64。" >&2; exit 1; }
+          [ -n "${CERT_PASSWORD:-}" ] || { echo "release 环境里缺少 MACOS_CERT_PASSWORD。" >&2; exit 1; }
+
+          KEYCHAIN="$RUNNER_TEMP/biaoterm-sign.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security delete-keychain "$KEYCHAIN" 2>/dev/null || true
+          printf '%s' "$CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/biaoterm-cert.p12"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          # -T 让 codesign 不用再弹授权；set-key-partition-list 是 macOS 10.12 之后必须的那一步。
+          security import "$RUNNER_TEMP/biaoterm-cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/biaoterm-cert.p12"
+
+          # 只认 Developer ID Application：p12 里混进别的证书（比如 Apple Development）时不能拿错身份。
+          # 用证书的 SHA-1 指纹签名，名字相同的两张证书也不会混。
+          line=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep '"Developer ID Application: ' | head -n1 || true)
+          [ -n "$line" ] || { echo "p12 里没有有效的 Developer ID Application 身份（证书、私钥和证书链要在同一个 .p12 里）。" >&2; exit 1; }
+          identity=$(printf '%s\n' "$line" | awk '{print $2}')
+          echo "签名身份：$(printf '%s\n' "$line" | sed 's/^[^"]*"\(.*\)"$/\1/')"
+          {
+            echo "SIGN_IDENTITY=$identity"
+            echo "SIGN_KEYCHAIN=$KEYCHAIN"
+          } >> "$GITHUB_ENV"
+
+      - name: 用 Developer ID 重签（hardened runtime + 安全时间戳）
+        if: steps.mode.outputs.signed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/macos-sign/app/BiaoTerm.app"
+          # 先签嵌套的 helper，再签整个 .app：只签外层不会给 MacOS/ 里的第二个可执行文件盖上 Developer ID 签名，
+          # 公证会因此拒绝。--options runtime 是公证的硬性要求；--timestamp 让签名在证书过期后仍然有效。
+          for target in "$APP/Contents/MacOS/biaoterm-mcp" "$APP"; do
+            codesign --force --timestamp --options runtime --keychain "$SIGN_KEYCHAIN" --sign "$SIGN_IDENTITY" "$target"
+          done
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+          details=$(codesign -dv --verbose=4 "$APP" 2>&1)
+          printf '%s\n' "$details" | sed -n -e 's/^Authority=/  证书链：/p' -e 's/^TeamIdentifier=/  TeamIdentifier=/p' -e 's/^Timestamp=/  时间戳=/p'
+          printf '%s\n' "$details" | grep -q '^Authority=Developer ID Application:' \
+            || { echo "不是 Developer ID Application 签名。" >&2; exit 1; }
+          # 中间证书要一起贴在签名里，公证服务才认。
+          printf '%s\n' "$details" | grep -q '^Authority=Developer ID Certification Authority' \
+            || { echo "签名里没有 Developer ID 中间证书：导出 .p12 时把证书链一起带上。" >&2; exit 1; }
+          printf '%s\n' "$details" | grep -q '^Timestamp=' \
+            || { echo "签名没有安全时间戳。" >&2; exit 1; }
+          # 主程序和 helper 都要有 hardened runtime。
+          for bin in "$APP/Contents/MacOS/BiaoTerm" "$APP/Contents/MacOS/biaoterm-mcp"; do
+            codesign -dv "$bin" 2>&1 | grep -q 'flags=.*runtime' \
+              || { echo "$(basename "$bin") 没有启用 hardened runtime。" >&2; exit 1; }
+          done
+
+      # notarytool 需要 Apple ID + Team ID + App 专用密码（不是账号登录密码）。失败时把 notarytool log 打出来，
+      # 里面是 Apple 给出的一条条拒绝原因（缺 hardened runtime、有未签名代码、entitlements 不对等）。
+      - name: 提交 Apple 公证（notarytool）
+        if: steps.mode.outputs.signed == 'true'
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "${APPLE_ID:-}" ] || { echo "release 环境里缺少 APPLE_ID。" >&2; exit 1; }
+          [ -n "${APPLE_TEAM_ID:-}" ] || { echo "release 环境里缺少 APPLE_TEAM_ID。" >&2; exit 1; }
+          [ -n "${APPLE_PASSWORD:-}" ] || { echo "release 环境里缺少 APPLE_APP_PASSWORD。" >&2; exit 1; }
+
+          APP="$RUNNER_TEMP/macos-sign/app/BiaoTerm.app"
+          # 签名证书属于的团队必须就是提交公证的团队，不然公证会以"团队不符"拒绝，早点说清楚。
+          team=$(codesign -dv --verbose=4 "$APP" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+          [ "$team" = "$APPLE_TEAM_ID" ] || { echo "签名证书的 TeamIdentifier 和 APPLE_TEAM_ID 不一致。" >&2; exit 1; }
+
+          NOTARY_ZIP="$RUNNER_TEMP/macos-notarize.zip"
+          ditto -c -k --keepParent "$APP" "$NOTARY_ZIP"
+
+          set +e
+          out=$(xcrun notarytool submit "$NOTARY_ZIP" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_PASSWORD" \
+            --wait --timeout 40m 2>&1)
+          status=$?
+          set -e
+          printf '%s\n' "$out"
+          submission=$(printf '%s\n' "$out" | sed -n 's/^ *id: *//p' | head -n1)
+          if [ "$status" -ne 0 ] || ! printf '%s\n' "$out" | grep -q 'status: Accepted'; then
+            if [ -n "$submission" ]; then
+              echo "===== notarytool log（Apple 的拒绝原因）====="
+              xcrun notarytool log "$submission" \
+                --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" || true
+            fi
+            echo "公证没有通过。" >&2
+            exit 1
+          fi
+          echo "公证通过。"
+
+      # 票据（ticket）要在压缩之前 staple 进 .app；zip 里那份和用户解压出来的是同一份。
+      - name: staple、重新压 zip，并验证用户拿到的那份
+        if: steps.mode.outputs.signed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/macos-sign/app/BiaoTerm.app"
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+
+          OUT_DIR="$RUNNER_TEMP/macos-signed"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
+          ZIP="$OUT_DIR/BiaoTerm-${VERSION}-macos-${ARCH}.zip"
+          # zip 名必须和 build-app.sh / Assert-MacosZip / Homebrew 脚本一致；ditto 保留符号链接和扩展属性。
+          ditto -c -k --keepParent "$APP" "$ZIP"
+          stray=$(unzip -Z1 "$ZIP" | grep -v '^BiaoTerm\.app/' || true)
+          [ -z "$stray" ] || { echo "zip 顶层有 BiaoTerm.app 以外的内容：${stray}" >&2; exit 1; }
+
+          # 解回临时目录：验的就是用户从 Release 下载、解压得到的那一份。
+          CHECK="$RUNNER_TEMP/macos-zip-check"
+          rm -rf "$CHECK"
+          mkdir -p "$CHECK"
+          ditto -x -k "$ZIP" "$CHECK"
+          codesign --verify --deep --strict --verbose=2 "$CHECK/BiaoTerm.app"
+          xcrun stapler validate "$CHECK/BiaoTerm.app"
+          # Gatekeeper 的判定：公证 + staple 之后应当是 accepted（Notarized Developer ID）。只是静态判定，不运行程序。
+          spctl --assess --type execute --verbose=2 "$CHECK/BiaoTerm.app"
+          echo "通过：Developer ID 签名、公证票据已 staple。"
+
+      # 未配置 Apple 密钥：不重签、不公证，直接把 CI 打出来的原始 zip（ad-hoc 签名）原样复制过去，不重新压缩。
+      # 先验一遍解开的那份 ad-hoc 签名还完整（build-app.sh 打的包必须能通过 codesign 校验）。
+      - name: 不签名发布：原样使用 CI 的 zip（ad-hoc 签名）
+        if: steps.mode.outputs.signed != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/macos-sign/app/BiaoTerm.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          OUT_DIR="$RUNNER_TEMP/macos-signed"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
+          cp "macos-dist/BiaoTerm-${VERSION}-macos-${ARCH}.zip" "$OUT_DIR/BiaoTerm-${VERSION}-macos-${ARCH}.zip"
+          echo "未签名发布：ad-hoc 签名校验通过，原始 zip 已就位。"
+
+      - name: 上传 macOS 包（给 release 任务用；已公证或 ad-hoc 原样）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-macos-signed-${{ matrix.arch }}
+          path: ${{ runner.temp }}/macos-signed/BiaoTerm-${{ needs.verify.outputs.version }}-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: 删除临时钥匙串和中间文件
+        if: always()
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/biaoterm-sign.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/biaoterm-cert.p12" "$RUNNER_TEMP/macos-notarize.zip"
+          echo "临时钥匙串已删除。"
+
+  release:
+    name: 签名、发布（windows-latest）
+    needs: [verify, linux, linux-aarch64, windows, macos, macos-x64, macos-sign]
+    # 手动触发只接受从 main 触发：别的分支上的工作流文件可能被改过，不能让它碰到私钥。
+    # 平时五个编译任务是跳过的（用 CI 产物），所以这里要显式写清什么时候运行；受控重建时要求五个编译任务都成功。
+    # macos-sign 每次都跑：配了 Apple 密钥时两个架构都要重签、公证成功；没配时原样放行 CI 的 zip。它成功是发布的前提。
+    if: >-
+      !cancelled()
+      && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+      && needs.verify.result == 'success'
+      && needs.macos-sign.result == 'success'
+      && (needs.verify.outputs.rebuild != 'true'
+          || (needs.linux.result == 'success' && needs.linux-aarch64.result == 'success'
+              && needs.windows.result == 'success' && needs.macos.result == 'success'
+              && needs.macos-x64.result == 'success'))
+    runs-on: windows-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      COMMIT: ${{ needs.verify.outputs.commit }}
+
+    steps:
+      - name: 取代码（verify 锁定的提交，要完整历史来核对它在 main 上）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 拿到私钥的任务自己再核一遍，不只信 verify 的输出。
+      - name: 复核提交、版本号和更新说明
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./scripts/release-lib.ps1
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:COMMIT) { throw "检出的提交 $head 不是 verify 锁定的 $env:COMMIT。" }
+          git merge-base --is-ancestor $head origin/main
+          if ($LASTEXITCODE -ne 0) { throw "提交 $head 不在 main 上。" }
+          if ($env:TAG) {
+            if ($env:TAG -ne "v$env:VERSION") { throw "tag 是 $env:TAG，但版本是 $env:VERSION。" }
+            $tagCommit = (git rev-parse "refs/tags/$($env:TAG)^{commit}").Trim()
+            if ($LASTEXITCODE -ne 0 -or $head -ne $tagCommit) { throw "tag $env:TAG 指向 $tagCommit，不是 $head。" }
+          }
+          foreach ($manifest in @('native/Cargo.toml', 'Cargo.toml')) {
+            $declared = Get-WorkspaceVersion (Join-Path $env:GITHUB_WORKSPACE $manifest)
+            if ($declared -ne $env:VERSION) { throw "$manifest 的版本是 $declared，不是 $env:VERSION。" }
+          }
+          foreach ($notes in @("docs/release-notes/$env:VERSION.md", "docs/release-notes/$env:VERSION.en.md")) {
+            $path = Join-Path $env:GITHUB_WORKSPACE $notes
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "缺少 $notes。" }
+            if ((Read-Text $path).Text.Trim() -eq '') { throw "$notes 是空的。" }
+          }
+          $pubkey = Get-ConfiguredPubkey (Join-Path $env:GITHUB_WORKSPACE 'native/biaoterm-update/updater.json')
+          if ($pubkey -eq '' -or $pubkey.ToUpperInvariant().StartsWith('PLACEHOLDER')) { throw 'native/biaoterm-update/updater.json 的 pubkey 还是占位值。' }
+          if ($env:DRY_RUN -ne 'true') {
+            gh release view $env:TAG *> $null
+            if ($LASTEXITCODE -eq 0) { throw "tag $env:TAG 的 Release 已经存在，不会覆盖。要重发请先删掉那个 Release（以及里面的附件）。" }
+          }
+          Write-Host "提交 $head，版本 $env:VERSION：复核通过。"
+          # `gh release view` 查不到时退出码是 1（正是我们要的结果），pwsh 会把最后一个原生命令的退出码当成整步结果。
+          exit 0
+
+      # 平时：按 verify 锁定的 run ID + artifact ID 取 CI 的产物（不是按名字找"最新的"）。
+      - name: 取回 Windows 包（CI 产物）
+        if: needs.verify.outputs.rebuild != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs.windows_artifact_id }}
+          run-id: ${{ needs.verify.outputs.ci_run_id }}
+          github-token: ${{ github.token }}
+          path: windows-dist
+
+      - name: 取回 Linux 包（CI 产物）
+        if: needs.verify.outputs.rebuild != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs.linux_artifact_id }}
+          run-id: ${{ needs.verify.outputs.ci_run_id }}
+          github-token: ${{ github.token }}
+          path: linux-dist
+
+      - name: 取回 Linux ARM64 包（CI 产物）
+        if: needs.verify.outputs.rebuild != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs.linux_aarch64_artifact_id }}
+          run-id: ${{ needs.verify.outputs.ci_run_id }}
+          github-token: ${{ github.token }}
+          path: linux-aarch64-dist
+
+      # 两个 macOS 包都取本次运行 macos-sign 的产物（平时和受控重建一样）：配了 Apple 密钥时是重签、公证、staple 过的，没配时是 CI 的 ad-hoc 原包。
+      - name: 取回 macOS 包（本次 macos-sign 的产物）
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: biaoterm-macos-signed-arm64
+          path: macos-dist
+
+      - name: 取回 macOS Intel 包（本次 macos-sign 的产物）
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: biaoterm-macos-signed-x64
+          path: macos-x64-dist
+
+      - name: 取回签名工具（CI 产物）
+        if: needs.verify.outputs.rebuild != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs.tool_artifact_id }}
+          run-id: ${{ needs.verify.outputs.ci_run_id }}
+          github-token: ${{ github.token }}
+          path: tool-dist
+
+      # 受控重建：取这次运行里 linux / linux-aarch64 / windows 任务刚编好的（macOS 用上面 macos-sign 的产物）。
+      - name: 取回 Windows 包（受控重建）
+        if: needs.verify.outputs.rebuild == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: biaoterm-windows-release
+          path: windows-dist
+
+      - name: 取回 Linux 包（受控重建）
+        if: needs.verify.outputs.rebuild == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: biaoterm-linux-release
+          path: linux-dist
+
+      - name: 取回 Linux ARM64 包（受控重建）
+        if: needs.verify.outputs.rebuild == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: biaoterm-linux-aarch64-release
+          path: linux-aarch64-dist
+
+      - name: 取回签名工具（受控重建）
+        if: needs.verify.outputs.rebuild == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: biaoterm-release-tool-rebuild
+          path: tool-dist
+
+      # 在私钥写出来之前核对：文件清单恰好是这个版本的八个包和一个签名工具，非空；文件名里的版本、
+      # tar.gz 顶层目录里的版本/架构对得上；免安装版里的 BiaoTerm.exe 和签名工具是 x64 PE；两个 Linux tar.gz 的
+      # biaoterm / biaoterm-mcp 分别是 x86-64 / AArch64 ELF。
+      # macOS 的两个 zip（检查逻辑是 scripts/release-lib.ps1 的 Assert-MacosZip，release-drill.ps1 用充数 zip 演练过正反例）：
+      # 文件名、顶层只有 BiaoTerm.app、Info.plist 里的版本和 Bundle ID、主程序和 biaoterm-mcp 分别是 64 位 arm64 / x86_64 的 Mach-O；
+      # 签名和公证（配了密钥时）已在 macos-sign 里验证过（Developer ID + hardened runtime + staple + spctl），这里只按结构核对；任何一项不对都整次失败。
+      # （deb 在产出它的那次运行里已经在 debian:12 / ubuntu:22.04 容器里装过、跑过 biaoterm --version。）
+      - name: 核对取回的包和签名工具（清单、版本、平台）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./scripts/release-lib.ps1
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          function Get-Files([string]$dir) { @(Get-ChildItem -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $dir) -Recurse -File) }
+          function Assert-Names([string]$what, [object[]]$files, [string[]]$expected) {
+            $actual = @($files | ForEach-Object { $_.Name } | Sort-Object)
+            if (($actual -join '|') -ne (($expected | Sort-Object) -join '|')) {
+              throw "$what 的文件清单不对：期望 [$($expected -join ', ')]，实际 [$($actual -join ', ')]。不会拿别的产物凑数。"
+            }
+            foreach ($f in $files) { if ($f.Length -le 0) { throw "$($f.Name) 是空文件。" } }
+          }
+          # PE 头里的机器类型：0x8664 = x64。
+          function Get-PeMachine([byte[]]$bytes) {
+            if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { return $null }
+            $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+            if ($pe -lt 0 -or $pe + 6 -gt $bytes.Length -or [BitConverter]::ToUInt32($bytes, $pe) -ne 0x00004550) { return $null }
+            return [BitConverter]::ToUInt16($bytes, $pe + 4)
+          }
+
+          $v = $env:VERSION
+          $win = Get-Files 'windows-dist'
+          Assert-Names 'Windows 包' $win @("BiaoTerm-Setup-$v.exe", "BiaoTerm-$v-windows-x64-portable.zip")
+          $linux = Get-Files 'linux-dist'
+          Assert-Names 'Linux x86_64 包' $linux @("BiaoTerm-$v-linux-x86_64.deb", "BiaoTerm-$v-linux-x86_64.tar.gz")
+          $linuxArm = Get-Files 'linux-aarch64-dist'
+          Assert-Names 'Linux aarch64 包' $linuxArm @("BiaoTerm-$v-linux-aarch64.deb", "BiaoTerm-$v-linux-aarch64.tar.gz")
+          $mac = Get-Files 'macos-dist'
+          Assert-Names 'macOS arm64 包' $mac @("BiaoTerm-$v-macos-arm64.zip")
+          Assert-MacosZip $mac[0].FullName $v 'arm64'
+          $macX64 = Get-Files 'macos-x64-dist'
+          Assert-Names 'macOS x64 包' $macX64 @("BiaoTerm-$v-macos-x64.zip")
+          Assert-MacosZip $macX64[0].FullName $v 'x64'
+          $tool = Get-Files 'tool-dist'
+          Assert-Names '签名工具' $tool @('release_tool.exe')
+
+          $zipFile = ($win | Where-Object Name -eq "BiaoTerm-$v-windows-x64-portable.zip").FullName
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($zipFile)
+          try {
+            $entry = $zip.Entries | Where-Object FullName -eq 'BiaoTerm.exe' | Select-Object -First 1
+            if (-not $entry) { throw '免安装版里没有 BiaoTerm.exe。' }
+            $stream = $entry.Open(); $ms = New-Object System.IO.MemoryStream
+            try { $stream.CopyTo($ms) } finally { $stream.Dispose() }
+            if ((Get-PeMachine $ms.ToArray()) -ne 0x8664) { throw '免安装版里的 BiaoTerm.exe 不是 x64 程序。' }
+            # 辅助程序：biaoterm-mcp.exe 必须在、是 x64 程序。
+            $helperEntry = $zip.Entries | Where-Object FullName -eq 'biaoterm-mcp.exe' | Select-Object -First 1
+            if (-not $helperEntry) { throw '免安装版里没有 biaoterm-mcp.exe。' }
+            $helperStream = $helperEntry.Open(); $helperMs = New-Object System.IO.MemoryStream
+            try { $helperStream.CopyTo($helperMs) } finally { $helperStream.Dispose() }
+            if ((Get-PeMachine $helperMs.ToArray()) -ne 0x8664) { throw '免安装版里的 biaoterm-mcp.exe 不是 x64 程序。' }
+          } finally { $zip.Dispose() }
+          if ((Get-PeMachine ([System.IO.File]::ReadAllBytes($tool[0].FullName))) -ne 0x8664) { throw '签名工具不是 x64 程序。' }
+
+          # ELF 魔数 7F 'E' 'L' 'F'，64 位（EI_CLASS = 2），小端；e_machine 偏移 18：
+          # 0x3E = x86-64，0xB7 = AArch64。tar.gz 里的两个程序都必须匹配目标架构。
+          function Assert-ElfMachine([string]$path, [uint16]$expected, [string]$label, [string]$arch) {
+            $bytes = [System.IO.File]::ReadAllBytes($path)
+            if ($bytes.Length -lt 20 -or $bytes[0] -ne 0x7F -or $bytes[1] -ne 0x45 -or $bytes[2] -ne 0x4C -or $bytes[3] -ne 0x46 -or
+                $bytes[4] -ne 2 -or [BitConverter]::ToUInt16($bytes, 18) -ne $expected) {
+              throw "$label 不是 $arch ELF 程序。"
+            }
+          }
+          function Assert-LinuxTar([object[]]$files, [string]$archName, [string]$arch, [uint16]$machine, [string]$unpackName) {
+            $tarFile = ($files | Where-Object Name -eq "BiaoTerm-$v-linux-$archName.tar.gz").FullName
+            $unpack = Join-Path $env:RUNNER_TEMP $unpackName
+            New-Item -ItemType Directory -Force -Path $unpack | Out-Null
+            $root = "BiaoTerm-$v-linux-$archName"
+            tar -xzf $tarFile -C $unpack "$root/biaoterm"
+            if ($LASTEXITCODE -ne 0) { throw "$archName tar.gz 里没有 $root/biaoterm（顶层目录的版本/架构对不上，或包不完整）。" }
+            Assert-ElfMachine (Join-Path $unpack "$root/biaoterm") $machine "$archName tar.gz 里的 biaoterm" $arch
+            tar -xzf $tarFile -C $unpack "$root/biaoterm-mcp"
+            if ($LASTEXITCODE -ne 0) { throw "$archName tar.gz 里没有 $root/biaoterm-mcp。" }
+            Assert-ElfMachine (Join-Path $unpack "$root/biaoterm-mcp") $machine "$archName tar.gz 里的 biaoterm-mcp" $arch
+          }
+          Assert-LinuxTar $linux 'x86_64' 'x86-64' ([uint16]0x3E) 'tar-check-x86_64'
+          Assert-LinuxTar $linuxArm 'aarch64' 'AArch64' ([uint16]0xB7) 'tar-check-aarch64'
+
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist\$v"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          $packages = @($win) + @($linux) + @($linuxArm) + @($mac) + @($macX64)
+          foreach ($f in $packages) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dist $f.Name) -Force }
+          "BIATERM_RELEASE_TOOL=$($tool[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          foreach ($f in $packages + @($tool)) {
+            Write-Host ("{0}  {1}  {2} 字节" -f (Get-FileHash -Algorithm SHA256 -LiteralPath $f.FullName).Hash.ToLowerInvariant(), $f.Name, $f.Length)
+          }
+          Write-Host "核对通过：版本 $v 的八个包和签名工具。"
+
+      # 私钥只在"写文件"到"清理"之间存在于磁盘，文件放在 runner 的临时目录；下面的清理步骤 always() 一定会删。
+      - name: 写出更新私钥（临时文件）
+        if: env.DRY_RUN != 'true'
+        shell: pwsh
+        env:
+          UPDATER_KEY: ${{ secrets.BIATERM_UPDATER_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:UPDATER_KEY)) { throw 'Secret BIATERM_UPDATER_KEY 是空的（release 环境里没设，或工作流没拿到环境）。' }
+          # 统一成 LF 并保证末尾有换行：Secret 是从文件灌进去的，换行风格取决于当时怎么灌的。
+          $text = ($env:UPDATER_KEY -replace "`r`n", "`n").TrimEnd() + "`n"
+          $path = Join-Path $env:RUNNER_TEMP 'biaoterm-updater.key'
+          [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+
+      - name: 签名并生成 latest.json、SHA256SUMS.txt、Release 正文（含免安装版、Linux 包和 macOS 包）
+        if: env.DRY_RUN != 'true'
+        shell: pwsh
+        env:
+          BIATERM_UPDATER_KEY_PASSWORD: ${{ secrets.BIATERM_UPDATER_KEY_PASSWORD }}
+        run: |
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist\$env:VERSION"
+          ./scripts/release-sign.ps1 `
+            -Version $env:VERSION `
+            -InstallerPath (Join-Path $dist "BiaoTerm-Setup-$env:VERSION.exe") `
+            -PortablePath (Join-Path $dist "BiaoTerm-$env:VERSION-windows-x64-portable.zip") `
+            -KeyPath (Join-Path $env:RUNNER_TEMP 'biaoterm-updater.key') `
+            -LinuxDebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.deb") `
+            -LinuxTarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.tar.gz") `
+            -LinuxAarch64DebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.deb") `
+            -LinuxAarch64TarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.tar.gz") `
+            -MacZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-arm64.zip") `
+            -MacX64ZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-x64.zip") `
+            -OutDir $dist `
+            -Repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # 演练：现场生成一把临时密钥（不加口令），配一份带它的公钥的 updater.json，走同一个签名脚本和自检。
+      - name: 演练：用临时密钥签名
+        if: env.DRY_RUN == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $keyDir = Join-Path $env:RUNNER_TEMP 'dryrun-key'
+          $out = & $env:BIATERM_RELEASE_TOOL keygen --out-dir $keyDir
+          if ($LASTEXITCODE -ne 0) { throw '生成临时密钥失败。' }
+          $pub = (($out | Select-String '^PUBKEY=').Line -replace '^PUBKEY=', '').Trim()
+          if (-not $pub) { throw '没拿到临时公钥。' }
+          $updater = Join-Path $env:RUNNER_TEMP 'dryrun-updater.json'
+          $json = Get-Content -Raw -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'native/biaoterm-update/updater.json')
+          [System.IO.File]::WriteAllText($updater, ($json -replace '"pubkey"\s*:\s*"[^"]*"', ('"pubkey": "' + $pub + '"')), (New-Object System.Text.UTF8Encoding($false)))
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist\$env:VERSION"
+          ./scripts/release-sign.ps1 `
+            -Version $env:VERSION `
+            -InstallerPath (Join-Path $dist "BiaoTerm-Setup-$env:VERSION.exe") `
+            -PortablePath (Join-Path $dist "BiaoTerm-$env:VERSION-windows-x64-portable.zip") `
+            -KeyPath (Join-Path $keyDir 'updater.key') `
+            -LinuxDebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.deb") `
+            -LinuxTarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.tar.gz") `
+            -LinuxAarch64DebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.deb") `
+            -LinuxAarch64TarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.tar.gz") `
+            -MacZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-arm64.zip") `
+            -MacX64ZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-x64.zip") `
+            -UpdaterJson $updater `
+            -OutDir $dist `
+            -Repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -LiteralPath $dist | ForEach-Object { Write-Host "$($_.Name)  $($_.Length) 字节" }
+          Write-Host '演练完成：签名、latest.json、SHA256SUMS.txt 都按正式流程生成并自检通过（用的是临时密钥），没有创建 Release。'
+
+      - name: 删掉临时私钥文件
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($path in @((Join-Path $env:RUNNER_TEMP 'biaoterm-updater.key'), (Join-Path $env:RUNNER_TEMP 'dryrun-key'))) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+            if (Test-Path -LiteralPath $path) { throw "临时私钥没删掉：$path" }
+          }
+          Write-Host '临时私钥已删除。'
+
+      # gh release create 遇到同名 Release 会报错而不是覆盖；--verify-tag 要求 tag 已在远端。
+      # tag 带 `-` 后缀（-rc.1 这类）是预发布：加 --prerelease，GitHub 的 releases/latest 不会指向它，
+      # 应用读的 releases/latest/download/latest.json 就不会拿到它；并且不上传 latest.json，
+      # 免得有人在网页上把它改成正式版、或直接按 tag 地址取，就把预发布推给全部用户。
+      # 签名和 latest.json 的自检上面照常做过了，预发布验证的是同一套流程。
+      - name: 创建 Release
+        if: env.DRY_RUN != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist\$env:VERSION"
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) { throw "tag $env:TAG 的 Release 已经存在，不会覆盖。" }
+          $assets = @(
+            (Join-Path $dist "BiaoTerm-Setup-$env:VERSION.exe"),
+            (Join-Path $dist "BiaoTerm-$env:VERSION-windows-x64-portable.zip"),
+            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.deb"),
+            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.tar.gz"),
+            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.deb"),
+            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.tar.gz"),
+            (Join-Path $dist "BiaoTerm-$env:VERSION-macos-arm64.zip"),
+            (Join-Path $dist "BiaoTerm-$env:VERSION-macos-x64.zip")
+          )
+          $flags = @()
+          if ($env:VERSION.Contains('-')) {
+            $flags += '--prerelease'
+            Write-Host "$env:VERSION 是预发布：标成 prerelease，不上传 latest.json。"
+          } else {
+            $assets += (Join-Path $dist 'latest.json')
+          }
+          $assets += (Join-Path $dist 'SHA256SUMS.txt')
+          gh release create $env:TAG $assets $flags `
+            --verify-tag `
+            --title "BiaoTerm $env:VERSION" `
+            --notes-file (Join-Path $dist 'RELEASE_NOTES.md')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "已发布：$env:TAG"

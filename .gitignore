@@ -1,0 +1,26 @@
+target/
+node_modules/
+.env*
+
+# 安装包（target/ 之外误放时也不进 git）
+*-setup.exe
+*.msi
+
+# 临时脚本和截图输出不进 git
+*.tmp
+*.bak
+
+# 原生窗口级场景的运行日志（只留在本地，不进仓库）
+docs/reports/**/scenarios/*.log
+
+# 本地内部资料（计划、任务卡、验收报告、审查记录）：只留在本机，不推到 GitHub
+/docs/internal/
+
+# 发版产物（scripts/release.ps1 和 GitHub 发版工作流的输出）
+/dist/
+
+# 品牌与官网素材（设计源文件和大图，只留在本机）
+/BiaoTerm-品牌与官网/
+
+# 本地规划目录 .planning/：只留在本机，不进仓库
+/.planning/

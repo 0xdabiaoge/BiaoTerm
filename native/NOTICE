@@ -1,0 +1,233 @@
+BiaoTerm 额外使用的第三方组件，与仓库根 NOTICE 合起来是 BiaoTerm 的完整声明。
+(Third-party components used only by BiaoTerm, the native GPUI interface under
+native/. Together with the NOTICE file in the repository root this is the
+complete notice for BiaoTerm.)
+
+GPUI, gpui-component and gpui-kit (native interface, native/)
+  https://github.com/zed-industries/zed (gpui)
+  https://github.com/longbridge/gpui-component (gpui-component)
+  https://crates.io/crates/gpui-kit (gpui-kit, gpui-base, gpui-kit-assets)
+  Copyright (C) Zed Industries, the gpui-component authors and the gpui-kit authors
+  License: Apache-2.0 (gpui-pre 0.3.10 and its gpui-pre-* family, gpui-kit
+  0.8.1, gpui-component 0.8.1, gpui-base 0.8.1, gpui-kit-assets 0.8.1)
+
+  Used unmodified as Cargo dependencies, except gpui-component 0.8.1: it is
+  vendored in native/vendor/gpui-component-0.8.1 with one small local change
+  (Button draws a 2px keyboard focus outline while the theme's focus halo is
+  off; src/button/button.rs and src/styled.rs). The change is marked in the
+  source and listed in PROVENANCE and LOCAL-CHANGES.patch next to it, together
+  with the upstream LICENSE-APACHE. Apache-2.0 is compatible with
+  distribution under GPL-3.0-or-later.
+
+Lucide icons (native interface: the icons built into gpui-component and the
+subset listed in native/biaoterm-gpui/src/icons.rs)
+  https://lucide.dev/
+  Copyright (c) Lucide Icons and Contributors
+  License: ISC. The icons that Lucide derived from the Feather project
+  (Copyright (c) 2013-present Cole Bemis) are MIT; the complete list and both
+  license texts are in LICENSE-LUCIDE inside the gpui-kit-assets 0.8.1 crate,
+  which ships the SVG files (the crate's own code is Apache-2.0). BiaoTerm compiles
+  only the icons it uses into the executable (icon_assets!, no change to the
+  artwork).
+
+Original BiaoTerm icons (native/biaoterm-gpui/assets/icons/*.svg)
+  The yellow folder (two single-colour layers, folder-back / folder-front /
+  folder-open-front) and the settings gear (gear.svg) are drawn for BiaoTerm and
+  are not taken from any icon set. The gear outline is generated from plain
+  geometry (8 rounded teeth on two radii plus a centre hole). Neither is a copy
+  of an Apple SF Symbols glyph. License: GPL-3.0-or-later, same as BiaoTerm.
+
+Syntax highlighting of the native editor (via gpui-kit's "syntect" feature;
+the language map in native/biaoterm-gpui/src/remote_editor_demo/language.rs only
+chooses which grammar to use)
+  syntect 5.3.0 - MIT (https://github.com/trishume/syntect)
+  two-face 0.4.5 - MIT OR Apache-2.0 (https://github.com/CosmicHorrorDev/two-face),
+  which bundles the Sublime syntax definitions curated by the bat project
+  (https://github.com/sharkdp/bat); they are compiled into the executable.
+  Used unmodified as Cargo dependencies and already part of the whole-tree
+  license check below. No editor dependency was added for the editor tab,
+  recovery or external edit work (the crates' own licenses are MIT/Apache-2.0;
+  the individual licenses of the bundled bat grammars were not audited one by
+  one).
+
+Netcatty (host operating-system logos and brand colours, native interface)
+  https://github.com/binaricat/Netcatty
+  Copyright (C) binaricat and Netcatty contributors
+  License: GPL-3.0-or-later (same as BiaoTerm)
+
+  The 18 distribution logos in native/biaoterm-gpui/assets/os/*.svg come from
+  Netcatty's public/distro/ (brought over through Z-SSH's ui/src/assets/os/,
+  artwork unchanged; each file carries a source comment) and the brand
+  colours in native/biaoterm-gpui/src/os_icons.rs from its
+  components/DistroAvatar.tsx. They show a host's operating system in the host
+  tree, host page, quick-connect list and tabs once it has been detected. The
+  logos are trademarks of their respective owners and are used only to
+  identify the operating system a host reports. The os-release name matching
+  (crates/biaoterm-core/src/ssh/os_probe.rs) is described in the root NOTICE.
+
+Other direct dependencies of the native interface (native/Cargo.toml and its
+Cargo.lock), all used unmodified from crates.io:
+  alacritty_terminal 0.26.0 (terminal emulation core) - Apache-2.0
+  markdown 1.0.0 (update-notes sanitising before rendering; the same crate
+  gpui-base uses) - MIT
+  fancy-regex 0.20.0, minisign 0.10.0, minisign-verify 0.3.0 (update signature
+  check) - MIT; tray-icon 0.25.1, windows 0.62, reqwest 0.12, russh 0.64 (tests
+  only), tokio, serde, regex, sha2, futures, semver, image 0.25.10 (decodes the
+  built-in tray fallback PNG; PNG feature only) - MIT or Apache-2.0 (russh:
+  Apache-2.0). The whole resolved tree of native/Cargo.lock was checked: besides
+  the project's own GPL-3.0-or-later crates it is MIT, Apache-2.0, BSD-2/3-Clause,
+  ISC, Zlib, NCSA, BSL-1.0, Unicode-3.0, Unlicense, CC0-1.0, 0BSD and MPL-2.0.
+  MPL-2.0 (file-level copyleft, compatible with GPL-3.0-or-later) appears in
+  three crates: option-ext 0.2.0 and dwrote 0.11.5 are runtime dependencies
+  (dwrote is part of the GPUI font stack, so it ships in the executable),
+  cbindgen 0.28.0 is build-time only; the source of those files is the published
+  crate versions above. None of the licenses in the tree is incompatible with
+  distribution under GPL-3.0-or-later.
+
+Linux-only dependencies (BiaoTerm for Linux, including those that
+crates/biaoterm-core pulls in when built for Linux), all used unmodified from
+crates.io:
+  ksni 0.3.7 (system tray via StatusNotifierItem) - Unlicense;
+  keyring 3.6.3 and secret-service (local vault key in the Secret Service),
+  zbus (D-Bus), libc, flate2 (unpacking the opencode Linux download) - MIT or
+  Apache-2.0. Unlicense is a public-domain dedication and is compatible with
+  distribution under GPL-3.0-or-later.
+
+Test-only dependencies of the terminal input-method tests (native/biaoterm-gpui
+dev-dependencies; never part of the shipped executable): gpui-pre's
+"test-support" feature (the GPUI test platform, same Apache-2.0 crate as above)
+pulls in proptest 1.12.0, proptest-macro, rusty-fork, rand_xorshift, bit-set,
+bit-vec, unarray, quick-error, wait-timeout, postage, futures-concurrency,
+pollster, atomic, borsh, convert_case and fixedbitset, all from crates.io and
+all MIT or Apache-2.0 (or both). unicode-width 0.2 (MIT or Apache-2.0, already
+in the tree through the terminal core) is now also a direct dependency of
+biaoterm-gpui, used to lay out the input method's pre-edit text in terminal cells.
+
+macOS-only dependencies (BiaoTerm for macOS, including those that the shared
+crates under crates/ pull in when built for macOS), all used unmodified from
+crates.io:
+  objc2 0.6 and objc2-foundation 0.3 (system UI language through NSLocale;
+  direct dependencies of crates/biaoterm-platform-windows), with objc2-encode,
+  block2 - MIT; objc2-core-foundation, dispatch2 - Zlib OR Apache-2.0 OR MIT;
+  keyring 3.6.3 with its "apple-native" backend and security-framework 3
+  (local vault key in the macOS login keychain; security-framework is a
+  direct dependency of crates/biaoterm-core, used only to read the keychain
+  status code), with security-framework-sys, core-foundation and
+  core-foundation-sys - MIT OR Apache-2.0. Zlib is compatible with
+  distribution under GPL-3.0-or-later.
+
+block 0.1.6 (macOS Metal / Objective-C blocks, native/vendor/block-0.1.6)
+  https://github.com/SSheldon/rust-block
+  Author: Steven Sheldon. License: MIT, as declared in the original manifest.
+  Vendored from the published crates.io archive, SHA-256:
+  0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a
+  Local patch replaces an uninhabited opaque FFI enum with an inhabited
+  repr(C) struct and makes the existing C ABI explicit. No lint suppression.
+  The original archive has no standalone license text; LICENSE-MIT supplies
+  the standard MIT text with manifest author attribution. PROVENANCE and
+  verify-source.py record and verify the precise original source and patch.
+  The macOS dependency path is gpui-kit -> gpui-pre-platform -> gpui-pre-macos
+  -> gpui-pre-apple -> metal 0.33.0 -> block 0.1.6.
+
+SQLite (database engine, compiled into executable)
+  https://sqlite.org/
+  The bundled SQLite amalgamation (enabled by libsqlite3-sys's "bundled"
+  feature) is in the public domain: https://sqlite.org/copyright.html .
+  The Rust wrapper crates rusqlite 0.40.2 and libsqlite3-sys 0.38.2 are MIT.
+  SQLite stores the host library, sealed credentials, settings and the AI
+  audit trail in the local database file.
+
+Tokenway preset verification (built-in assistant, crates/biaoterm-core/src/ai/agent/builtin/tokenway/)
+  The ed25519 signature check on the downloaded preset list uses ring 0.17
+  (https://github.com/briansmith/ring), which core now depends on directly; it
+  was already part of the resolved tree through russh's ring backend, so the
+  whole-tree license check above covers it (the crate's own license file lists
+  ISC and Apache-2.0 terms). No code was copied from it.
+
+models.dev model database (built-in assistant, crates/biaoterm-core/src/ai/agent/builtin/catalog/)
+  https://models.dev/ (https://github.com/sst/models.dev)
+  Copyright (C) the models.dev contributors (sst)
+  License: MIT
+
+  models-dev-snapshot.json is a trimmed copy of the model capability data
+  (context window, output limit, reasoning, tool calling, modalities, price)
+  published at https://models.dev/api.json, kept only for the mainstream
+  vendors and only the fields the assistant needs; the application also
+  refreshes a trimmed local cache from the same URL. Regenerate the snapshot
+  with scripts/models-dev-snapshot.ps1. MIT is compatible with distribution
+  under GPL-3.0-or-later.
+
+OpenAI Codex CLI (built-in assistant context compaction prompts,
+crates/biaoterm-core/src/ai/agent/builtin/context.rs)
+  https://github.com/openai/codex (codex-rs/core/templates/compact/)
+  Copyright 2025 OpenAI
+  License: Apache-2.0
+
+  COMPACT_PROMPT and SUMMARY_PREFIX are adapted from Codex's compaction
+  prompt ("context checkpoint compaction": write a handoff summary for the
+  model that resumes the task) and its summary prefix. They are translated
+  into Chinese and rewritten for server operations (targets, commands run,
+  files touched); the trigger rule, truncation of old tool output and the
+  splitting of the conversation are written independently. Apache-2.0 is
+  compatible with distribution under GPL-3.0-or-later.
+
+Build-time only: embed-resource 3.0.12 (MIT, https://crates.io/crates/embed-resource)
+  compiles the application icon (native/biaoterm-gpui/assets/brand/biaoterm.ico)
+  into biaoterm.exe with the Windows SDK resource compiler (rc.exe); no part of
+  it ships in the executable. The BiaoTerm logo files under
+  native/biaoterm-gpui/assets/brand/ are BiaoTerm project artwork, not third-party
+  material.
+
+nyaterm (Telnet session backend, native/biaoterm-protocols/)
+  https://github.com/nyakang/nyaterm
+  Copyright 2026 Kang and contributors
+  License: Apache-2.0
+
+  Adapted from nyaterm's crates/nyaterm-transport: telnet_codec.rs (Telnet
+  command/option constants, NAWS frame layout, IAC escaping of application
+  data), telnet_input.rs (Enter normalization, local-echo rules and the
+  escape-sequence tracker) and telnet_prompts.rs plus the auto-login state in
+  lib.rs (control-sequence stripping, prompt tail window, "Last login" guard,
+  failure phrases). The files carry a header comment naming their source.
+  The IAC parser was rewritten as a state machine that keeps its state across
+  reads, option negotiation was extended (TTYPE, BINARY, per-option state),
+  and the local line editor was not ported; everything else was changed to fit
+  BiaoTerm's session abstractions. Apache-2.0 is compatible with distribution
+  under GPL-3.0-or-later. Only nyaterm's design and code under Apache-2.0 were
+  used; nothing was taken from projects under GPL-3.0-only.
+
+Telnet and serial backend dependencies (native/biaoterm-protocols/)
+  encoding_rs 0.8 (character set conversion for GBK/Big5/Shift-JIS/EUC-KR/
+  Latin1) - (Apache-2.0 OR MIT) AND BSD-3-Clause; zeroize 1 (clears the
+  auto-login password after use) - Apache-2.0 OR MIT; windows 0.62 (Win32
+  serial API and SetupAPI port listing) - MIT OR Apache-2.0. All three were
+  already part of the resolved tree of native/Cargo.lock and are used
+  unmodified from crates.io. The serial backend calls the Win32 API directly;
+  the serialport crate (MPL-2.0) is deliberately not used.
+
+nyaterm (X11 forwarding)
+  https://github.com/nyakang/nyaterm
+  Copyright 2026 Kang and contributors
+  License: Apache-2.0 (compatible with distribution under GPL-3.0-or-later)
+
+  The X11 connection-setup packet handling in
+  crates/biaoterm-core/src/x11/cookie.rs (packet length, byte-order aware field
+  reads, MIT-MAGIC-COOKIE replacement, hex helpers) was adapted from
+  crates/nyaterm-transport/src/x11.rs (X11AuthRewriter, setup_packet_len,
+  rewrite_x11_auth_setup_packet). Changes: the fake cookie is looked up in a
+  per-connection distribution table before it is replaced, parsing is
+  bounds-checked, and the fake cookie comes from the OS random source. The
+  file keeps an "Adapted from nyaterm" header comment. The per-connection
+  routing, limits and failure handling are written independently.
+
+VcXsrv (optional local X server, not distributed with BiaoTerm)
+  https://github.com/marchaesen/vcxsrv
+  License: GPL-3.0 (VcXsrv's own code; the bundled X.Org components are under
+  MIT/X11-style licenses)
+
+  BiaoTerm does not ship any VcXsrv file. If the user asks for it, BiaoTerm
+  downloads the official installer (the release pinned in
+  crates/biaoterm-core/src/x11/local/install.rs) from the project's
+  GitHub release page onto the user's machine, verifies its SHA-256, and runs
+  it with the user's UAC confirmation. VcXsrv is then started as a separate
+  program.

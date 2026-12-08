@@ -1,0 +1,543 @@
+# BiaoTerm CI：在 windows-latest、ubuntu-22.04 和 macos-latest 上跑全部检查，并各打一份安装包作为这次运行的 artifact。
+#
+# 只构建、只检查：不发布 Release、不用更新私钥签名、不使用任何密钥（macOS 的 .app 只做 ad-hoc 签名，不公证）。依赖测试服务器 / 真实智能体的用例在没设环境变量时
+# 会跳过并打印原因（见 AGENTS.md 的"可移植性"），所以这里跑到的都是纯本地能过的用例。
+#
+# 九个任务各自带缓存、并行跑（最后一个 audit 只报告、不阻断）：
+#   crates             ：根工作区（共用核心库）的 fmt / clippy / test（Windows）
+#   native             ：原生应用工作区的 fmt / clippy / test / release 构建，再打安装包上传（Windows）
+#   crates-linux       ：同上，ubuntu-22.04；测试在一次性的 D-Bus 会话 + 临时解锁的 gnome-keyring 里跑
+#   native-linux       ：同上，再打 x86_64 deb + tar.gz（scripts/package-linux.sh，带 lintian / appstreamcli 等检查），
+#                        在 debian:12 和 ubuntu:22.04 的干净容器里装一遍，最后上传
+#   native-linux-aarch64：原生应用工作区的 clippy / test，再打 aarch64 deb + tar.gz，在 arm64 容器里装一遍
+#   crates-macos       ：根工作区（共用核心库）的 fmt / clippy / test（macOS arm64）
+#   native-macos       ：原生应用工作区的 fmt / clippy / test，再打 .app 并压成 zip（macOS arm64，ad-hoc 签名、未公证），最后上传
+#   native-macos-x64   ：原生应用工作区的 clippy / test，再打 Intel .app 并压成 zip（macOS x64，ad-hoc 签名、未公证）
+#   audit              ：对两个 Cargo.lock 各跑一次 cargo audit（ubuntu-22.04）；continue-on-error，失败不影响整次 CI
+#
+# Intel 和 ARM64 现在是正式发版产物，所以它们的任务一旦失败会挡住发版；这是方案接受的代价。
+# fmt 与架构无关，由现有 Windows/Linux/macOS 任务覆盖，新任务只跑 clippy、test 和打包。
+#
+# macOS 的钥匙串只能在真机上交互，测试一律走进程内的内存钥匙串：调试构建认 `BIATERM_VAULT_MEMORY=1`。
+# Linux 的系统依赖清单只在 scripts/linux-build-deps.sh 一处。
+# 不设 path 过滤：共享库或 Cargo.lock 变化必须同时触发所有任务。
+name: CI
+
+# push 只在 main 上触发：同仓库分支开了 PR 时，PR 已经会跑一遍，再按分支 push 跑一遍是白烧。
+# 没开 PR 的分支想跑检查，用 workflow_dispatch 手动触发。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 只取消非 main 的旧运行（同一个分支 / PR 又有新提交时）；main 上刚合进去的提交，它的门禁结果不能被下一次推送顶掉。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  crates:
+    name: 核心库（windows-latest）
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # 版本由 rust-toolchain.toml 固定；无参数的 rustup toolchain install 就是按那个文件安装。
+      - name: 装 Rust（按 rust-toolchain.toml，MSVC）
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: crates
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "核心库 1/3 cargo fmt --check"
+        run: cargo fmt --all -- --check
+
+      - name: "核心库 2/3 cargo clippy"
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: "核心库 3/3 cargo test"
+        run: cargo test --workspace --locked
+
+  native:
+    name: 原生应用（windows-latest，GPUI）
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装 Rust（按 rust-toolchain.toml，MSVC）
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      # 只缓存 native 的 target；核心库任务的缓存键不受影响。
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native -> target
+          key: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "原生 1/5 cargo fmt --check"
+        run: cargo fmt --manifest-path native/Cargo.toml --all -- --check
+
+      - name: "原生 2/5 cargo clippy"
+        run: cargo clippy --manifest-path native/Cargo.toml --workspace --all-targets --locked -- -D warnings
+
+      - name: "原生 3/5 cargo test"
+        run: cargo test --manifest-path native/Cargo.toml --workspace --locked
+
+      # 和本机 gates.ps1 的「原生 gate dev_hooks」一样：release 类配置（没有 debug_assertions）下，
+      # BIATERM_* 测试钩子必须读不到环境变量。发版工作流不再重跑门禁，这条检查只在这里。
+      - name: "原生 3b/5 release 配置下测试钩子关闭（dev_hooks）"
+        run: cargo test --manifest-path native/Cargo.toml -p biaoterm-gpui --profile gate --locked dev_hooks
+
+      - name: "原生 4/5 cargo build --release"
+        run: cargo build --manifest-path native/Cargo.toml --workspace --release --locked
+
+      # 打安装包：只构建、只作为这次运行的 artifact 保存给人下载试装。
+      # 镜像里没有时下载固定版本的官方 zip 并核对 SHA-256，不走 Chocolatey（原因见脚本开头）。
+      - name: 装 NSIS（runner 镜像里没有时才装）
+        shell: pwsh
+        run: ./scripts/install-nsis.ps1
+
+      - name: "原生 5/5 打安装包和免安装版（只构建，不发布，不签名）"
+        shell: pwsh
+        run: ./native/installer/build.ps1
+
+      # 发版工作流直接取 main 上这次运行的产物去签名（不再重编）：安装包、免安装版和签名工具都从这里来。
+      # 签名工具和应用的验签是同一套代码；在这里编好，签名任务就不用装 Rust。
+      - name: 编签名工具（release_tool，给发版工作流用）
+        run: cargo build --manifest-path native/Cargo.toml --release --locked -p biaoterm-update --example release_tool
+
+      # 保留 30 天：和 GitHub 允许重跑原运行的期限一致——产物过期时还能对这次运行 Re-run（保留原提交）重新生成。
+      # 安装包和 zip 本身已经压缩过，上传时不再压缩。
+      - name: 上传安装包和免安装版（构建产物，不是 Release）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-windows
+          path: |
+            native/installer/out/BiaoTerm-Setup-*.exe
+            native/installer/out/BiaoTerm-*-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: 上传签名工具
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-release-tool-windows
+          path: native/target/release/examples/release_tool.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  crates-linux:
+    name: 核心库（ubuntu-22.04）
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装系统依赖（scripts/linux-build-deps.sh）
+        run: ./scripts/linux-build-deps.sh build test
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: crates-linux
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "核心库 1/3 cargo fmt --check"
+        run: cargo fmt --all -- --check
+
+      - name: "核心库 2/3 cargo clippy"
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # 测试走真实的 Secret Service：一次性 D-Bus 会话 + 临时解锁的 gnome-keyring（不碰任何真实钥匙串）。
+      - name: "核心库 3/3 cargo test"
+        run: |
+          export BIATERM_DATA_DIR="$RUNNER_TEMP/biaoterm-data"
+          mkdir -p "$BIATERM_DATA_DIR"
+          ./scripts/linux-keyring-session.sh cargo test --workspace --locked
+
+  native-linux:
+    name: 原生应用（ubuntu-22.04，GPUI）
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装系统依赖（scripts/linux-build-deps.sh）
+        run: ./scripts/linux-build-deps.sh
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      # biaoterm-mcp 在根工作区，打包时现编，所以两个 target 都缓存。
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: native-linux
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "原生 1/5 cargo fmt --check"
+        run: cargo fmt --manifest-path native/Cargo.toml --all -- --check
+
+      - name: "原生 2/5 cargo clippy"
+        run: cargo clippy --manifest-path native/Cargo.toml --workspace --all-targets --locked -- -D warnings
+
+      - name: "原生 3/5 cargo test"
+        run: |
+          export BIATERM_DATA_DIR="$RUNNER_TEMP/biaoterm-data"
+          mkdir -p "$BIATERM_DATA_DIR"
+          ./scripts/linux-keyring-session.sh cargo test --manifest-path native/Cargo.toml --workspace --locked
+
+      - name: "原生 4/5 cargo build --release"
+        run: cargo build --manifest-path native/Cargo.toml --workspace --release --locked
+
+      # 打包：只构建、只作为这次运行的 artifact 保存给人下载试装。REQUIRE_CHECKS 让 lintian / appstreamcli 缺失
+      # 或 glibc 超过 2.35 基线都按失败处理。
+      - name: "原生 5/5 打 deb + tar.gz（只构建，不发布，不签名）"
+        env:
+          BIATERM_PKG_REQUIRE_CHECKS: "1"
+        run: ./scripts/package-linux.sh --out-dir dist/linux
+
+      # 依赖基线：干净的 Debian 12 / Ubuntu 22.04 容器里装 deb，ldd 无 not found，biaoterm --version 能跑，卸载干净。
+      - name: 容器里装一遍（debian:12、ubuntu:22.04）
+        run: ./scripts/linux-container-check.sh dist/linux/BiaoTerm-*-linux-x86_64.deb
+
+      - name: 上传安装包（构建产物，不是 Release）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-linux
+          path: |
+            dist/linux/BiaoTerm-*-linux-x86_64.deb
+            dist/linux/BiaoTerm-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+          # 发版工作流取的就是这份；保留期和不压缩的理由见 Windows 任务的上传步骤。
+          retention-days: 30
+          compression-level: 0
+
+  native-linux-aarch64:
+    name: 原生应用（ubuntu-22.04-arm，GPUI）
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 90
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装系统依赖（scripts/linux-build-deps.sh）
+        run: ./scripts/linux-build-deps.sh
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      # biaoterm-mcp 在根工作区，打包时现编，所以两个 target 都缓存。
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: native-linux-aarch64
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "原生 1/4 cargo clippy"
+        run: cargo clippy --manifest-path native/Cargo.toml --workspace --all-targets --locked -- -D warnings
+
+      - name: "原生 2/4 cargo test"
+        env:
+          BIATERM_VAULT_MEMORY: "1"
+          BIATERM_DATA_DIR: ${{ runner.temp }}/biaoterm-data
+        run: |
+          mkdir -p "$BIATERM_DATA_DIR"
+          ./scripts/linux-keyring-session.sh cargo test --manifest-path native/Cargo.toml --workspace --locked
+
+      # 打包：只构建、只作为这次运行的 artifact 保存给人下载试装。REQUIRE_CHECKS 让 lintian / appstreamcli 缺失
+      # 或 glibc 超过 2.35 基线都按失败处理。
+      - name: "原生 3/4 打 aarch64 deb + tar.gz（只构建，不发布，不签名）"
+        env:
+          BIATERM_PKG_REQUIRE_CHECKS: "1"
+        run: ./scripts/package-linux.sh --arch aarch64 --out-dir dist/linux-aarch64
+
+      - name: "原生 4/4 在 arm64 容器里装一遍（debian:12、ubuntu:22.04）"
+        run: ./scripts/linux-container-check.sh dist/linux-aarch64/BiaoTerm-*-linux-aarch64.deb
+
+      - name: 上传 aarch64 安装包（构建产物，不是 Release）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-linux-aarch64
+          path: |
+            dist/linux-aarch64/BiaoTerm-*-linux-aarch64.deb
+            dist/linux-aarch64/BiaoTerm-*-linux-aarch64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  crates-macos:
+    name: 核心库（macos-latest）
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo clippy --version
+
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: crates-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "核心库 1/3 cargo fmt --check"
+        run: cargo fmt --all -- --check
+
+      - name: "核心库 2/3 cargo clippy"
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # 不碰真实登录钥匙串：调试构建认这个变量，用进程内的内存条目。
+      - name: "核心库 3/3 cargo test"
+        env:
+          BIATERM_VAULT_MEMORY: "1"
+          BIATERM_DATA_DIR: ${{ runner.temp }}/biaoterm-data
+        run: |
+          mkdir -p "$BIATERM_DATA_DIR"
+          cargo test --workspace --locked
+
+  native-macos:
+    name: 原生应用（macos-latest，GPUI）
+    runs-on: macos-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin
+          rustc --version
+          cargo clippy --version
+
+      # biaoterm-mcp 在根工作区，原生测试和打包都会用到，所以两个 target 都缓存。
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: native-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "原生 1/4 cargo fmt --check"
+        run: cargo fmt --manifest-path native/Cargo.toml --all -- --check
+
+      - name: "原生 2/4 cargo clippy"
+        run: cargo clippy --manifest-path native/Cargo.toml --workspace --all-targets --locked -- -D warnings
+
+      - name: "原生 3/4 cargo test"
+        env:
+          BIATERM_VAULT_MEMORY: "1"
+          BIATERM_DATA_DIR: ${{ runner.temp }}/biaoterm-data
+        run: |
+          mkdir -p "$BIATERM_DATA_DIR"
+          cargo test --manifest-path native/Cargo.toml --workspace --locked
+
+      # 真正把 .app 打出来并压成 zip：确认 build-app.sh 在干净的机器上也能生成图标和 Info.plist，
+      # 压缩后的签名也验得过（脚本里解开再 codesign --verify）。只构建、只 ad-hoc 签名，不公证，不发布。
+      - name: "原生 4/4 打 .app 和 zip（只构建，ad-hoc 签名，不发布）"
+        run: bash native/installer/macos/build-app.sh
+
+      # 发版工作流直接取 main 上这次运行的这份 zip 放进 Release（不再重编）。
+      # 保留期和不压缩的理由见 Windows 任务的上传步骤；这里只放 zip 一个文件，.app 目录不上传。
+      - name: 上传 macOS 包（构建产物，不是 Release）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-macos
+          path: native/target/dist/BiaoTerm-*-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  native-macos-x64:
+    name: 原生应用（macos-15-intel，GPUI）
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-apple-darwin
+          rustc --version
+          cargo clippy --version
+
+      # biaoterm-mcp 在根工作区，原生测试和打包都会用到，所以两个 target 都缓存。
+      - name: 缓存 cargo 的编译产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            native -> target
+          key: native-macos-x64
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: "原生 1/3 cargo clippy"
+        run: cargo clippy --manifest-path native/Cargo.toml --workspace --all-targets --locked -- -D warnings
+
+      - name: "原生 2/3 cargo test"
+        env:
+          BIATERM_VAULT_MEMORY: "1"
+          BIATERM_DATA_DIR: ${{ runner.temp }}/biaoterm-data
+        run: |
+          mkdir -p "$BIATERM_DATA_DIR"
+          cargo test --manifest-path native/Cargo.toml --workspace --locked
+
+      # 只构建、只 ad-hoc 签名，不公证、不发布。build-app.sh 默认仍是 arm64；这里显式选 x64。
+      - name: "原生 3/3 打 Intel .app 和 zip（只构建，ad-hoc 签名，不发布）"
+        run: bash native/installer/macos/build-app.sh --arch x64
+
+      - name: 检查 Intel 产物和解压后的 zip
+        run: |
+          set -euo pipefail
+          app="native/target/dist/x64/BiaoTerm.app"
+          for bin in "$app/Contents/MacOS/BiaoTerm" "$app/Contents/MacOS/biaoterm-mcp"; do
+            test -f "$bin" || { echo "缺少 $bin" >&2; exit 1; }
+            lipo_archs=$(lipo -archs "$bin")
+            [ "$lipo_archs" = "x86_64" ] || { echo "$bin 的架构是 '$lipo_archs'，期望 'x86_64'" >&2; exit 1; }
+          done
+          codesign --verify --deep --strict "$app"
+          plutil -lint "$app/Contents/Info.plist"
+
+          version=$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' native/Cargo.toml | head -1)
+          [ -n "$version" ] || { echo "读不到 native/Cargo.toml 的版本号" >&2; exit 1; }
+          output=$("$app/Contents/MacOS/BiaoTerm" --version)
+          [ "$output" = "BiaoTerm $version" ] || { echo "--version 输出 '$output'，期望 'BiaoTerm $version'" >&2; exit 1; }
+
+          # 用户拿到的是解压出来的那份；对 ZIP 里的程序再查一遍架构和版本，不能只看压缩前。
+          zip="native/target/dist/BiaoTerm-${version}-macos-x64.zip"
+          test -f "$zip" || { echo "缺少 $zip" >&2; exit 1; }
+          verify_dir=$(mktemp -d)
+          # 清理函数保留失败状态：bash 3.2 的 EXIT trap 可能用最后一条 rm 的成功盖掉失败。
+          cleanup() {
+            status=$?
+            rm -rf "$verify_dir"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          ditto -x -k "$zip" "$verify_dir"
+          for bin in "$verify_dir/BiaoTerm.app/Contents/MacOS/BiaoTerm" "$verify_dir/BiaoTerm.app/Contents/MacOS/biaoterm-mcp"; do
+            test -f "$bin" || { echo "解压后缺少 $bin" >&2; exit 1; }
+            lipo_archs=$(lipo -archs "$bin")
+            [ "$lipo_archs" = "x86_64" ] || { echo "解压后的 $bin 架构是 '$lipo_archs'，期望 'x86_64'" >&2; exit 1; }
+          done
+          output=$("$verify_dir/BiaoTerm.app/Contents/MacOS/BiaoTerm" --version)
+          [ "$output" = "BiaoTerm $version" ] || { echo "解压后的 --version 输出 '$output'，期望 'BiaoTerm $version'" >&2; exit 1; }
+
+      - name: 上传 Intel macOS 包（构建产物，不是 Release）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: biaoterm-macos-x64
+          path: native/target/dist/BiaoTerm-*-macos-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  # 依赖审计：对根工作区和 native/ 工作区的 Cargo.lock 各跑一次 cargo audit。
+  # **只报告、不阻断**：这个任务写了 continue-on-error，失败（有新公告、或者装不上 cargo-audit、
+  # 或者拉不到公告库）只让它自己显示失败，整次 CI 运行仍算成功——发版校验只认整次运行成功，
+  # 不能让一条新公告把发版卡死；有新公告时看这个任务的日志，决定升级还是登记到 docs/known-advisories.md。
+  # 放行清单（--ignore）和 docs/known-advisories.md 里登记的公告一一对应，installer_manifest 里有测试守着。
+  # 不使用任何密钥，也不上传、不发布东西。
+  audit:
+    name: 依赖审计（ubuntu-22.04，只报告，失败不影响整次 CI）
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 装 Rust（按 rust-toolchain.toml）
+        run: |
+          rustup toolchain install
+          rustc --version
+
+      # 版本钉死：升级 cargo-audit 要同时改下面的缓存键和安装命令里的版本号。
+      # 缓存键只含版本号（不含 Cargo.lock），Cargo.lock 变了不用重新编译一遍 cargo-audit。
+      - name: 缓存 cargo-audit
+        id: audit-cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-0.22.2-${{ runner.os }}
+
+      - name: 装 cargo-audit 0.22.2
+        if: steps.audit-cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --version 0.22.2 cargo-audit
+
+      # 两份锁文件都跑完再决定退出码，第一份有问题也要看到第二份的报告。
+      # 只有「漏洞」类公告会让它失败；unmaintained / yanked 之类只是警告，照常打印。
+      - name: cargo audit（根工作区 + native/）
+        run: |
+          cargo audit --version
+          status=0
+          for lock in Cargo.lock native/Cargo.lock; do
+            echo "::group::cargo audit --file $lock"
+            cargo audit --file "$lock" --ignore RUSTSEC-2023-0071 || status=1
+            echo "::endgroup::"
+          done
+          exit $status
