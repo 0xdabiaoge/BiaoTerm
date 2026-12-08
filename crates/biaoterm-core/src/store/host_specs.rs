@@ -253,11 +253,13 @@ mod tests {
 
     #[test]
     fn specs_from_stats_maps_fields() {
-        let mut stats = ServerStats::default();
-        stats.os_name = "Ubuntu 24.04 LTS".into();
-        stats.cpu_cores = Some(8);
-        stats.mem_total_mib = Some(16_384);
-        stats.disk_total_mib = Some(512_000.0);
+        let stats = ServerStats {
+            os_name: "Ubuntu 24.04 LTS".into(),
+            cpu_cores: Some(8),
+            mem_total_mib: Some(16_384),
+            disk_total_mib: Some(512_000.0),
+            ..Default::default()
+        };
         let specs = specs_from_stats(&stats);
         assert_eq!(specs.info_line(), "Ubuntu · 8核 · 16G · 500G");
     }
