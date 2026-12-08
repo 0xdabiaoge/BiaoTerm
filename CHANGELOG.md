@@ -4,10 +4,6 @@
 
 ## [Unreleased]
 
-### 变更
-
-- 品牌：**Logo 换成荧光绿 CRT 风格**：黑底圆角方形，一圈亮荧光绿（`#3DF32F`）的 CRT 边框，中间是同色的粗体圆润大写 B，右边一根竖向块状光标，边框和字形都带柔和外发光。替换掉原来的紫色叠窗 + Z 标志。`biaoterm-logo.svg` 改用 `0 0 1024 1024` 的 viewBox；16 / 20 px 小图标按像素网格重画（边框加粗到 1 px，保证看得清），24 / 32 px 用同一造型、边框 1 px、不带发光；ico、安装包图标和 PNG 用 `scripts/build-icons.ps1` 重新生成。macOS 打包脚本给 SVG 加 `width/height="1024"` 时不再写死旧的 viewBox。欢迎页 BiaoTerm 标题的渐变随之改成深绿（`#22861A`）到荧光绿（`#3DF32F`）。
-
 ## [1.0.0] - 2026-12-08
 
 ### 变更
@@ -15,6 +11,7 @@
 - **产品版本重置为 1.0.0**：BiaoTerm 作为基于 ZeeTerm 的二改产品，从本版本起使用独立版本线；仓库内历史 `1.x` 条目仍保留作上游演进记录，不代表本产品的发版序号。
 - 发版脚本支持无参自动递增：`patch+1`，满 `99` 进 `minor`（再满则进 `major`）；品牌重置可用 `bump-version.ps1 -AllowDowngrade`。
 - CI：PR 只跑检查，不再打全平台安装包 / Windows release 钩子双测；`push` 到 `main` 仍产出发版所需全部 artifacts。
+- 品牌：**Logo 换成荧光绿 CRT 风格**：黑底圆角方形，一圈亮荧光绿（`#3DF32F`）的 CRT 边框，中间是同色的粗体圆润大写 B，右边一根竖向块状光标，边框和字形都带柔和外发光。替换掉原来的紫色叠窗 + Z 标志。`biaoterm-logo.svg` 改用 `0 0 1024 1024` 的 viewBox；16 / 20 px 小图标按像素网格重画（边框加粗到 1 px，保证看得清），24 / 32 px 用同一造型、边框 1 px、不带发光；ico、安装包图标和 PNG 用 `scripts/build-icons.ps1` 重新生成。macOS 打包脚本给 SVG 加 `width/height="1024"` 时不再写死旧的 viewBox。欢迎页 BiaoTerm 标题的渐变随之改成深绿（`#22861A`）到荧光绿（`#3DF32F`）。
 
 ## [1.1.4] - 2026-12-02
 
