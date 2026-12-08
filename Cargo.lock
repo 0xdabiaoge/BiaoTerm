@@ -4160,7 +4160,7 @@ dependencies = [
 
 [[package]]
 name = "biaoterm-app-runtime"
-version = "1.1.6"
+version = "1.2.0"
 dependencies = [
  "futures",
  "tokio",
@@ -4169,7 +4169,7 @@ dependencies = [
 
 [[package]]
 name = "biaoterm-core"
-version = "1.1.6"
+version = "1.2.0"
 dependencies = [
  "argon2 0.5.3",
  "base64 0.21.7",
@@ -4209,7 +4209,7 @@ dependencies = [
 
 [[package]]
 name = "biaoterm-mcp"
-version = "1.1.6"
+version = "1.2.0"
 dependencies = [
  "rmcp",
  "schemars",
@@ -4221,7 +4221,7 @@ dependencies = [
 
 [[package]]
 name = "biaoterm-platform-windows"
-version = "1.1.6"
+version = "1.2.0"
 dependencies = [
  "libc",
  "objc2",
