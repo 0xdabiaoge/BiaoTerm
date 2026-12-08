@@ -1415,7 +1415,7 @@ this line is not a process
         assert!(command.starts_with("exec sh -c '"));
         assert_eq!(command.matches('\'').count() % 2, 0, "引号要成对");
         // 输出里的标记行以 `@@BIATERM ` 开头，其中的 `rm ` 不是命令：先去掉标记名再查。
-        let lower = SCRIPT.to_lowercase().replace("@@biaoterm ", "@@marker ");
+        let lower = SCRIPT.to_lowercase().replace("@@biaterm ", "@@marker ");
         for forbidden in [
             "kill", "rm ", "sudo", "reboot", "shutdown", "mv ", "chmod", "chown", "tee ", "dd ",
             "mkfs",

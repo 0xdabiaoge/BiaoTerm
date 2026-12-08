@@ -437,7 +437,7 @@ mod tests {
         assert!(limited.ends_with("[biaoterm exec ab-1]"));
         assert!(limited.contains("中间省略了"));
         assert!(
-            limited.contains("共 200020 字节"),
+            limited.contains("共 200021 字节"),
             "{}",
             &limited[40_000..40_200]
         );

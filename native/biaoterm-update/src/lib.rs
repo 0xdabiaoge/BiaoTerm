@@ -1505,7 +1505,7 @@ mod tests {
         verify_signature(data, &sig, &pubkey, "0.3.0", "test", true).expect("预哈希签名通过");
     }
 
-    /// 1.0.9 的 `latest.json` 里线上签名的回归：全是预先哈希格式，trusted comment 带 `file:` 和
+    /// 上游 ZeeTerm 1.0.9 的 `latest.json` 里线上签名的回归：全是预先哈希格式，trusted comment 带 `file:` 和
     /// `version:`，文件名与下载地址的最后一段完全一致；换成别的平台的包名、改大小写、多一个字符都过不了。
     /// 这里只验证 trusted comment 的解析和文件名 / 版本核对（没有安装包本体，整包验签用上面自己生成的密钥）。
     #[test]
@@ -1514,29 +1514,29 @@ mod tests {
         const RELEASED_1_0_9: [(&str, &str, &str); 4] = [
             (
                 "windows-x86_64",
-                "https://github.com/0xdabiaoge/BiaoTerm/releases/download/v1.0.9/BiaoTerm-Setup-1.0.9.exe",
+                "https://github.com/MoeShinX/ZeeTerm/releases/download/v1.0.9/ZeeTerm-Setup-1.0.9.exe",
                 "dW50cnVzdGVkIGNvbW1lbnQ6IFplZVRlcm0gdXBkYXRlIHNpZ25hdHVyZQpSVVF3bXUrWDhtV1Vqbkp5VUlmcEZrcXBzcDk2NVZIaDV2OHpMOVRCZUNWendaSXY5aENDR211RDZDYXgyMDViYXMyU1dhNCtUTDFvdGc1L3FZSElwSkJBaitVUUxLeitzQXM9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTUwNjk1MDkJZmlsZTpaZWVUZXJtLVNldHVwLTEuMC45LmV4ZQl2ZXJzaW9uOjEuMC45CmlWN1FvdTRmNUpLSGpqSmxrVWJhQVlFTWtwSHVYWmtsV1VJbmxSRGZqV2NZUEg0eGVWdWJzLyt3VllMQnhaNmV4b2padGxobEswbTFVTC81UzNqQkR3PT0K",
             ),
             (
                 "windows-x86_64-portable",
-                "https://github.com/0xdabiaoge/BiaoTerm/releases/download/v1.0.9/BiaoTerm-1.0.9-windows-x64-portable.zip",
+                "https://github.com/MoeShinX/ZeeTerm/releases/download/v1.0.9/ZeeTerm-1.0.9-windows-x64-portable.zip",
                 "dW50cnVzdGVkIGNvbW1lbnQ6IFplZVRlcm0gdXBkYXRlIHNpZ25hdHVyZQpSVVF3bXUrWDhtV1VqbE5JSDJjREZnSWVQb2lqS3VrNTI4TUhCWFlhMU5ETm1PQ1lBSm9idEpOdnZUTThPZXJsYmFGMms4M2ZodEE0Q3ZJajBlWTdiUGp4YUc2TzA3cm9md009CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTUwNjk1MDkJZmlsZTpaZWVUZXJtLTEuMC45LXdpbmRvd3MteDY0LXBvcnRhYmxlLnppcAl2ZXJzaW9uOjEuMC45CnIwOHo3c2RLeEw4Si9Hb204bUFRU3lzT3crS3pBSC8wQlhqQU9pcm9yMlJyZjRGS0FWWDJjem9FeTZqZ2xDTDhuYVRjMkI5RWQySzQwSU9aTTAzRERnPT0K",
             ),
             (
                 "linux-x86_64-deb",
-                "https://github.com/0xdabiaoge/BiaoTerm/releases/download/v1.0.9/BiaoTerm-1.0.9-linux-x86_64.deb",
+                "https://github.com/MoeShinX/ZeeTerm/releases/download/v1.0.9/ZeeTerm-1.0.9-linux-x86_64.deb",
                 "dW50cnVzdGVkIGNvbW1lbnQ6IFplZVRlcm0gdXBkYXRlIHNpZ25hdHVyZQpSVVF3bXUrWDhtV1Vqa2h1WnZnM2pLdjV5V01nSUpTQmg2TXZGWWdnVFFJbGJWdHo2SThyd0JxS3U3UU9YVW1xNHZaOS8rdjlMVGhUemxzMEVvOWFSZVJmTGkyU0xVSU4wQVE9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTUwNjk1MDkJZmlsZTpaZWVUZXJtLTEuMC45LWxpbnV4LXg4Nl82NC5kZWIJdmVyc2lvbjoxLjAuOQpFMU93VXR3aW9qVldZUDdzL091SVE5WkFOb0lBS1hSUWd5eDM0Mkc0ZzBBUkVwTHJlSGVWMk1XSTJEREppSGFNaWd5VnBBNHRyYkkrWHpNMGg4Z3VEdz09Cg==",
             ),
             (
                 "linux-x86_64-tar",
-                "https://github.com/0xdabiaoge/BiaoTerm/releases/download/v1.0.9/BiaoTerm-1.0.9-linux-x86_64.tar.gz",
+                "https://github.com/MoeShinX/ZeeTerm/releases/download/v1.0.9/ZeeTerm-1.0.9-linux-x86_64.tar.gz",
                 "dW50cnVzdGVkIGNvbW1lbnQ6IFplZVRlcm0gdXBkYXRlIHNpZ25hdHVyZQpSVVF3bXUrWDhtV1VqbDlxR1R0M2M5YzlneHp4bzB1a2c0aEU0dmR5SndhUFp3YW5iMWhyS2hTTmM0eGNmdXlsMUtZSk10OGk0bVIxRzJhVS9ScHRLKzZxSWtmY0JOMnZ6dzQ9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTUwNjk1MTAJZmlsZTpaZWVUZXJtLTEuMC45LWxpbnV4LXg4Nl82NC50YXIuZ3oJdmVyc2lvbjoxLjAuOQpoYXJDQ3JkaEFja2FZKzBEMXZsMGxuNG52cXRndW00cmltby9MQVRXZ3N4RHE1Z1M0VTdTZ3pDV0ltem4weWhWM1BEUlo4M0xIbWdsOHpUSGlZTlZCQT09Cg==",
             ),
         ];
 
         assert_eq!(
             file_name_from_url(RELEASED_1_0_9[0].1).as_deref(),
-            Some("BiaoTerm-Setup-1.0.9.exe")
+            Some("ZeeTerm-Setup-1.0.9.exe")
         );
         let names: Vec<String> = RELEASED_1_0_9
             .iter()
