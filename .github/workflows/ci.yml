@@ -1,22 +1,26 @@
-# BiaoTerm CI：在 windows-latest、ubuntu-22.04 和 macos-latest 上跑全部检查，并各打一份安装包作为这次运行的 artifact。
+# BiaoTerm CI：在 windows-latest、ubuntu-22.04 和 macos-latest 上跑检查；
+# push 到 main 时再各打一份安装包作为这次运行的 artifact（发版工作流取同提交的产物）。
 #
 # 只构建、只检查：不发布 Release、不用更新私钥签名、不使用任何密钥（macOS 的 .app 只做 ad-hoc 签名，不公证）。依赖测试服务器 / 真实智能体的用例在没设环境变量时
 # 会跳过并打印原因（见 AGENTS.md 的"可移植性"），所以这里跑到的都是纯本地能过的用例。
 #
+# PR / workflow_dispatch：各平台只跑 fmt / clippy / test（原生应用也一样），不打安装包、不做 Windows
+# release 配置下的钩子双测、不编 --release 产物——缩短墙钟。push 到 main 才跑完整打包与上传。
+#
 # 九个任务各自带缓存、并行跑（最后一个 audit 只报告、不阻断）：
 #   crates             ：根工作区（共用核心库）的 fmt / clippy / test（Windows）
-#   native             ：原生应用工作区的 fmt / clippy / test / release 构建，再打安装包上传（Windows）
+#   native             ：原生应用工作区的 fmt / clippy / test；main 上再加 release 构建、钩子检查、安装包与签名工具
 #   crates-linux       ：同上，ubuntu-22.04；测试在一次性的 D-Bus 会话 + 临时解锁的 gnome-keyring 里跑
-#   native-linux       ：同上，再打 x86_64 deb + tar.gz（scripts/package-linux.sh，带 lintian / appstreamcli 等检查），
+#   native-linux       ：同上；main 上再打 x86_64 deb + tar.gz（scripts/package-linux.sh，带 lintian / appstreamcli 等检查），
 #                        在 debian:12 和 ubuntu:22.04 的干净容器里装一遍，最后上传
-#   native-linux-aarch64：原生应用工作区的 clippy / test，再打 aarch64 deb + tar.gz，在 arm64 容器里装一遍
+#   native-linux-aarch64：原生应用工作区的 clippy / test；main 上再打 aarch64 deb + tar.gz，在 arm64 容器里装一遍
 #   crates-macos       ：根工作区（共用核心库）的 fmt / clippy / test（macOS arm64）
-#   native-macos       ：原生应用工作区的 fmt / clippy / test，再打 .app 并压成 zip（macOS arm64，ad-hoc 签名、未公证），最后上传
-#   native-macos-x64   ：原生应用工作区的 clippy / test，再打 Intel .app 并压成 zip（macOS x64，ad-hoc 签名、未公证）
+#   native-macos       ：原生应用工作区的 fmt / clippy / test；main 上再打 .app 并压成 zip（macOS arm64，ad-hoc 签名、未公证）
+#   native-macos-x64   ：原生应用工作区的 clippy / test；main 上再打 Intel .app 并压成 zip（macOS x64，ad-hoc 签名、未公证）
 #   audit              ：对两个 Cargo.lock 各跑一次 cargo audit（ubuntu-22.04）；continue-on-error，失败不影响整次 CI
 #
-# Intel 和 ARM64 现在是正式发版产物，所以它们的任务一旦失败会挡住发版；这是方案接受的代价。
-# fmt 与架构无关，由现有 Windows/Linux/macOS 任务覆盖，新任务只跑 clippy、test 和打包。
+# Intel 和 ARM64 现在是正式发版产物，所以它们在 main 上的打包任务一旦失败会挡住发版；这是方案接受的代价。
+# fmt 与架构无关，由现有 Windows/Linux/macOS 任务覆盖，新任务只跑 clippy、test 和（仅 main）打包。
 #
 # macOS 的钥匙串只能在真机上交互，测试一律走进程内的内存钥匙串：调试构建认 `BIATERM_VAULT_MEMORY=1`。
 # Linux 的系统依赖清单只在 scripts/linux-build-deps.sh 一处。
@@ -42,6 +46,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
+  # 只有 push 到 main 才打安装包 / 做 release 构建（release.yml 依赖同提交的 CI 产物）。
+  # PR 与手动触发只跑检查。步骤里用 env.BIATERM_CI_PACKAGE == 'true' 判断。
+  BIATERM_CI_PACKAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
   crates:
@@ -112,29 +119,35 @@ jobs:
       # 和本机 gates.ps1 的「原生 gate dev_hooks」一样：release 类配置（没有 debug_assertions）下，
       # BIATERM_* 测试钩子必须读不到环境变量。发版工作流不再重跑门禁，这条检查只在这里。
       - name: "原生 3b/5 release 配置下测试钩子关闭（dev_hooks）"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: cargo test --manifest-path native/Cargo.toml -p biaoterm-gpui --profile gate --locked dev_hooks
 
       - name: "原生 4/5 cargo build --release"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: cargo build --manifest-path native/Cargo.toml --workspace --release --locked
 
       # 打安装包：只构建、只作为这次运行的 artifact 保存给人下载试装。
       # 镜像里没有时下载固定版本的官方 zip 并核对 SHA-256，不走 Chocolatey（原因见脚本开头）。
       - name: 装 NSIS（runner 镜像里没有时才装）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         shell: pwsh
         run: ./scripts/install-nsis.ps1
 
       - name: "原生 5/5 打安装包和免安装版（只构建，不发布，不签名）"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         shell: pwsh
         run: ./native/installer/build.ps1
 
       # 发版工作流直接取 main 上这次运行的产物去签名（不再重编）：安装包、免安装版和签名工具都从这里来。
       # 签名工具和应用的验签是同一套代码；在这里编好，签名任务就不用装 Rust。
       - name: 编签名工具（release_tool，给发版工作流用）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: cargo build --manifest-path native/Cargo.toml --release --locked -p biaoterm-update --example release_tool
 
       # 保留 30 天：和 GitHub 允许重跑原运行的期限一致——产物过期时还能对这次运行 Re-run（保留原提交）重新生成。
       # 安装包和 zip 本身已经压缩过，上传时不再压缩。
       - name: 上传安装包和免安装版（构建产物，不是 Release）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biaoterm-windows
@@ -146,6 +159,7 @@ jobs:
           compression-level: 0
 
       - name: 上传签名工具
+        if: env.BIATERM_CI_PACKAGE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biaoterm-release-tool-windows
@@ -231,20 +245,24 @@ jobs:
           ./scripts/linux-keyring-session.sh cargo test --manifest-path native/Cargo.toml --workspace --locked
 
       - name: "原生 4/5 cargo build --release"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: cargo build --manifest-path native/Cargo.toml --workspace --release --locked
 
       # 打包：只构建、只作为这次运行的 artifact 保存给人下载试装。REQUIRE_CHECKS 让 lintian / appstreamcli 缺失
       # 或 glibc 超过 2.35 基线都按失败处理。
       - name: "原生 5/5 打 deb + tar.gz（只构建，不发布，不签名）"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         env:
           BIATERM_PKG_REQUIRE_CHECKS: "1"
         run: ./scripts/package-linux.sh --out-dir dist/linux
 
       # 依赖基线：干净的 Debian 12 / Ubuntu 22.04 容器里装 deb，ldd 无 not found，biaoterm --version 能跑，卸载干净。
       - name: 容器里装一遍（debian:12、ubuntu:22.04）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: ./scripts/linux-container-check.sh dist/linux/BiaoTerm-*-linux-x86_64.deb
 
       - name: 上传安装包（构建产物，不是 Release）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biaoterm-linux
@@ -298,14 +316,17 @@ jobs:
       # 打包：只构建、只作为这次运行的 artifact 保存给人下载试装。REQUIRE_CHECKS 让 lintian / appstreamcli 缺失
       # 或 glibc 超过 2.35 基线都按失败处理。
       - name: "原生 3/4 打 aarch64 deb + tar.gz（只构建，不发布，不签名）"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         env:
           BIATERM_PKG_REQUIRE_CHECKS: "1"
         run: ./scripts/package-linux.sh --arch aarch64 --out-dir dist/linux-aarch64
 
       - name: "原生 4/4 在 arm64 容器里装一遍（debian:12、ubuntu:22.04）"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: ./scripts/linux-container-check.sh dist/linux-aarch64/BiaoTerm-*-linux-aarch64.deb
 
       - name: 上传 aarch64 安装包（构建产物，不是 Release）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biaoterm-linux-aarch64
@@ -395,11 +416,13 @@ jobs:
       # 真正把 .app 打出来并压成 zip：确认 build-app.sh 在干净的机器上也能生成图标和 Info.plist，
       # 压缩后的签名也验得过（脚本里解开再 codesign --verify）。只构建、只 ad-hoc 签名，不公证，不发布。
       - name: "原生 4/4 打 .app 和 zip（只构建，ad-hoc 签名，不发布）"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: bash native/installer/macos/build-app.sh
 
       # 发版工作流直接取 main 上这次运行的这份 zip 放进 Release（不再重编）。
       # 保留期和不压缩的理由见 Windows 任务的上传步骤；这里只放 zip 一个文件，.app 目录不上传。
       - name: 上传 macOS 包（构建产物，不是 Release）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biaoterm-macos
@@ -447,9 +470,11 @@ jobs:
 
       # 只构建、只 ad-hoc 签名，不公证、不发布。build-app.sh 默认仍是 arm64；这里显式选 x64。
       - name: "原生 3/3 打 Intel .app 和 zip（只构建，ad-hoc 签名，不发布）"
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: bash native/installer/macos/build-app.sh --arch x64
 
       - name: 检查 Intel 产物和解压后的 zip
+        if: env.BIATERM_CI_PACKAGE == 'true'
         run: |
           set -euo pipefail
           app="native/target/dist/x64/BiaoTerm.app"
@@ -487,6 +512,7 @@ jobs:
           [ "$output" = "BiaoTerm $version" ] || { echo "解压后的 --version 输出 '$output'，期望 'BiaoTerm $version'" >&2; exit 1; }
 
       - name: 上传 Intel macOS 包（构建产物，不是 Release）
+        if: env.BIATERM_CI_PACKAGE == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: biaoterm-macos-x64
