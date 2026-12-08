@@ -226,8 +226,22 @@ pub(crate) fn snapshot_from_conn(
             for (id, uid, ..) in &rows {
                 host_ids.insert(*id, uid.clone());
             }
+            let mut host_notes: BTreeMap<i64, String> = BTreeMap::new();
+            {
+                let mut statement = conn.prepare("SELECT host_id, note FROM host_notes")?;
+                let note_rows = statement.query_map([], |row| {
+                    Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                })?;
+                for row in note_rows {
+                    let (host_id, note) = row?;
+                    let cleaned = crate::store::host_notes::clean_note(&note);
+                    if !cleaned.is_empty() {
+                        host_notes.insert(host_id, cleaned);
+                    }
+                }
+            }
             for (
-                _,
+                id,
                 uid,
                 group_id,
                 name,
@@ -251,15 +265,15 @@ pub(crate) fn snapshot_from_conn(
             {
                 snapshot.hosts.push(HostRecord {
                     uid,
-                    group_uid: group_id.and_then(|id| group_ids.get(&id).cloned()),
+                    group_uid: group_id.and_then(|gid| group_ids.get(&gid).cloned()),
                     name,
                     host,
                     port,
                     username,
                     auth_method,
-                    identity_uid: identity_id.and_then(|id| identity_ids.get(&id).cloned()),
-                    proxy_uid: proxy_id.and_then(|id| proxy_ids.get(&id).cloned()),
-                    jump_host_uid: jump_host_id.and_then(|id| host_ids.get(&id).cloned()),
+                    identity_uid: identity_id.and_then(|iid| identity_ids.get(&iid).cloned()),
+                    proxy_uid: proxy_id.and_then(|pid| proxy_ids.get(&pid).cloned()),
+                    jump_host_uid: jump_host_id.and_then(|jid| host_ids.get(&jid).cloned()),
                     proxy_mode,
                     tags: tags
                         .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
@@ -271,6 +285,7 @@ pub(crate) fn snapshot_from_conn(
                     protocol,
                     x11_forwarding: x11_forwarding != 0,
                     protocol_options: protocol_options.as_deref().and_then(parse_options),
+                    note: host_notes.remove(&id),
                     device_id: device_id.to_owned(),
                 });
             }

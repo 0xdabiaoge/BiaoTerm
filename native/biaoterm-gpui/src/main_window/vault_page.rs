@@ -9,7 +9,7 @@ use ::gpui::{KeyDownEvent, SharedString, WeakEntity, px};
 use biaoterm_core::model::{Host, Protocol};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -25,6 +25,7 @@ use super::vault_menus::{HostMenuSpec, host_menu};
 use super::widgets::{BadgeKind, act, badge, protocol_icon};
 use super::{GroupSel, MainWindow};
 use crate::app_theme::Tokens;
+use crate::menu_kit;
 use crate::os_icons::{self, OsIconSize};
 use crate::typography::{Role, Typo as _};
 
@@ -37,6 +38,9 @@ enum VaultMsg {
     ComfortableTip,
     GridView,
     ListView,
+    ColumnsTip,
+    ColSpecs,
+    ColLatency,
     NoMatchPrefix,
     NoMatchSuffix,
     NoHosts,
@@ -60,6 +64,9 @@ impl crate::i18n::Msg for VaultMsg {
             Self::ComfortableTip => "舒适（点击切换到紧凑）",
             Self::GridView => "网格视图",
             Self::ListView => "列表视图",
+            Self::ColumnsTip => "显示列",
+            Self::ColSpecs => "信息",
+            Self::ColLatency => "延迟",
             Self::NoMatchPrefix => "没有匹配「",
             Self::NoMatchSuffix => "」的主机",
             Self::NoHosts => "还没有主机",
@@ -82,6 +89,9 @@ impl crate::i18n::Msg for VaultMsg {
             Self::ComfortableTip => "Comfortable (click for compact)",
             Self::GridView => "Grid view",
             Self::ListView => "List view",
+            Self::ColumnsTip => "Visible columns",
+            Self::ColSpecs => "Info",
+            Self::ColLatency => "Latency",
             Self::NoMatchPrefix => "No hosts match \"",
             Self::NoMatchSuffix => "",
             Self::NoHosts => "No hosts yet",
@@ -241,6 +251,37 @@ impl MainWindow {
             this.cycle_sort_mode(window, cx)
         }));
 
+        let show_specs = layout.show_specs;
+        let show_latency = layout.show_latency;
+        let columns_button = {
+            let specs_entity = entity.clone();
+            let latency_entity = entity.clone();
+            Button::new("vault-columns")
+                .ghost()
+                .compact()
+                .icon(crate::icons::Ico::Columns2)
+                .tooltip(crate::i18n::t(VaultMsg::ColumnsTip))
+                .dropdown_menu(move |menu, _window, _cx| {
+                    let specs = specs_entity.clone();
+                    let latency = latency_entity.clone();
+                    menu.min_w(px(140.0))
+                        .item(
+                            menu_kit::choice(crate::i18n::t(VaultMsg::ColSpecs), show_specs)
+                                .on_click(move |_: &::gpui::ClickEvent, window, cx| {
+                                    specs.update(cx, |this, cx| this.toggle_show_specs(window, cx));
+                                }),
+                        )
+                        .item(
+                            menu_kit::choice(crate::i18n::t(VaultMsg::ColLatency), show_latency)
+                                .on_click(move |_: &::gpui::ClickEvent, window, cx| {
+                                    latency.update(cx, |this, cx| {
+                                        this.toggle_show_latency(window, cx)
+                                    });
+                                }),
+                        )
+                })
+        };
+
         let header = h_flex()
             .flex_none()
             .flex_wrap()
@@ -299,6 +340,14 @@ impl MainWindow {
                             .border_1()
                             .border_color(tokens.border)
                             .child(sort_button),
+                    )
+                    .child(
+                        h_flex()
+                            .p_0p5()
+                            .rounded_full()
+                            .border_1()
+                            .border_color(tokens.border)
+                            .child(columns_button),
                     ),
             );
 
@@ -640,6 +689,9 @@ impl MainWindow {
         let entity = cx.entity();
         let id = host.id;
         let compact = density == Density::Compact;
+        // column visibility (card)
+        let show_specs = self.store.layout().show_specs;
+        let show_latency = self.store.layout().show_latency;
         let selected = self.tree.selected_host == Some(id);
         let latency_cell = crate::host_list_latency::cell(host);
         let specs_line = self.store.specs_line(id);
@@ -736,7 +788,7 @@ impl MainWindow {
                             .font_family(crate::fonts::mono_text_family())
                             .child(detail),
                     )
-                    .when(!specs_line.is_empty(), |d| {
+                    .when(show_specs && !specs_line.is_empty(), |d| {
                         d.child(
                             div()
                                 .truncate()
@@ -755,29 +807,31 @@ impl MainWindow {
                         )
                     }),
             )
-            .child({
-                let (label, color) = match &latency_cell {
-                    Some((text, level)) => {
-                        let color = match level {
-                            biaoterm_core::ssh::latency::Level::Good => tokens.good_text,
-                            biaoterm_core::ssh::latency::Level::Warn => tokens.caution,
-                            biaoterm_core::ssh::latency::Level::Bad => tokens.danger,
-                        };
-                        (SharedString::from(text.clone()), Some(color))
+            .when(show_latency, |d| {
+                d.child({
+                    let (label, color) = match &latency_cell {
+                        Some((text, level)) => {
+                            let color = match level {
+                                biaoterm_core::ssh::latency::Level::Good => tokens.good_text,
+                                biaoterm_core::ssh::latency::Level::Warn => tokens.caution,
+                                biaoterm_core::ssh::latency::Level::Bad => tokens.danger,
+                            };
+                            (SharedString::from(text.clone()), Some(color))
+                        }
+                        None => (SharedString::from("—"), None),
+                    };
+                    let mut cell = div()
+                        .flex_none()
+                        .typo(Role::Caption, tokens)
+                        .font_family(crate::fonts::mono_text_family())
+                        .child(label);
+                    if let Some(color) = color {
+                        cell = cell.text_color(color);
+                    } else {
+                        cell = cell.text_color(tokens.text_muted);
                     }
-                    None => (SharedString::from("—"), None),
-                };
-                let mut cell = div()
-                    .flex_none()
-                    .typo(Role::Caption, tokens)
-                    .font_family(crate::fonts::mono_text_family())
-                    .child(label);
-                if let Some(color) = color {
-                    cell = cell.text_color(color);
-                } else {
-                    cell = cell.text_color(tokens.text_muted);
-                }
-                cell
+                    cell
+                })
             })
             .when(compact && !has_badges, |d| {
                 d.child(self.card_buttons(host, compact, false, cx))
@@ -860,6 +914,9 @@ impl MainWindow {
         let id = host.id;
         let (density, narrow) = layout;
         let compact = density == Density::Compact;
+        // column visibility (row)
+        let show_specs = self.store.layout().show_specs;
+        let show_latency = self.store.layout().show_latency;
         let selected = self.tree.selected_host == Some(id);
         let latency_cell = crate::host_list_latency::cell(host);
         let specs_line = self.store.specs_line(id);
@@ -926,31 +983,33 @@ impl MainWindow {
                         .into_any_element(),
                 },
             )
-            .child({
-                let (label, color) = match &latency_cell {
-                    Some((text, level)) => {
-                        let color = match level {
-                            biaoterm_core::ssh::latency::Level::Good => tokens.good_text,
-                            biaoterm_core::ssh::latency::Level::Warn => tokens.caution,
-                            biaoterm_core::ssh::latency::Level::Bad => tokens.danger,
-                        };
-                        (SharedString::from(text.clone()), Some(color))
+            .when(show_latency, |d| {
+                d.child({
+                    let (label, color) = match &latency_cell {
+                        Some((text, level)) => {
+                            let color = match level {
+                                biaoterm_core::ssh::latency::Level::Good => tokens.good_text,
+                                biaoterm_core::ssh::latency::Level::Warn => tokens.caution,
+                                biaoterm_core::ssh::latency::Level::Bad => tokens.danger,
+                            };
+                            (SharedString::from(text.clone()), Some(color))
+                        }
+                        None => (SharedString::from("—"), None),
+                    };
+                    let mut cell = div()
+                        .w(px(64.0))
+                        .flex_none()
+                        .truncate()
+                        .typo(Role::Caption, tokens)
+                        .font_family(crate::fonts::mono_text_family())
+                        .child(label);
+                    if let Some(color) = color {
+                        cell = cell.text_color(color);
+                    } else {
+                        cell = cell.text_color(tokens.text_muted);
                     }
-                    None => (SharedString::from("—"), None),
-                };
-                let mut cell = div()
-                    .w(px(64.0))
-                    .flex_none()
-                    .truncate()
-                    .typo(Role::Caption, tokens)
-                    .font_family(crate::fonts::mono_text_family())
-                    .child(label);
-                if let Some(color) = color {
-                    cell = cell.text_color(color);
-                } else {
-                    cell = cell.text_color(tokens.text_muted);
-                }
-                cell
+                    cell
+                })
             })
             .child(
                 div()
@@ -971,7 +1030,7 @@ impl MainWindow {
                             .font_family(crate::fonts::mono_text_family())
                             .child(SharedString::from(protocol_form::host_detail(host))),
                     )
-                    .when(!specs_line.is_empty(), |d| {
+                    .when(show_specs && !specs_line.is_empty(), |d| {
                         d.child(
                             div()
                                 .truncate()

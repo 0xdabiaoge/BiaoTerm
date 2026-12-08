@@ -1,4 +1,4 @@
-//! 主机备注（本机）。列表副标题 / 表单字段用；暂不进同步包。
+//! 主机备注。列表副标题 / 表单字段用；同步与备份经 [`crate::sync::package::HostRecord::note`]。
 
 use std::collections::BTreeMap;
 

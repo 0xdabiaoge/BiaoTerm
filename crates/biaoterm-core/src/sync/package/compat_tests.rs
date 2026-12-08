@@ -120,6 +120,7 @@ fn host(uid: &str, name: &str) -> HostRecord {
         protocol: "ssh".to_owned(),
         x11_forwarding: false,
         protocol_options: None,
+        note: None,
     }
 }
 

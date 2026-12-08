@@ -34,6 +34,7 @@ use crate::i18n::{Msg, t};
 #[derive(Clone, Copy, Debug)]
 enum HostPanelMsg {
     MemoryPlaceholder,
+    NotePlaceholder,
     DevicePlaceholder,
     CannotSwitchSerial,
     FingerprintsClearedPrefix,
@@ -59,6 +60,7 @@ impl Msg for HostPanelMsg {
     fn zh(&self) -> &'static str {
         match self {
             Self::MemoryPlaceholder => "还没有记忆。和 AI 聊这台主机时，它会把有用的事实记在这里。",
+            Self::NotePlaceholder => "可选，显示在主机列表副标题",
             Self::DevicePlaceholder => {
                 if cfg!(windows) {
                     "例如 COM3"
@@ -93,6 +95,7 @@ impl Msg for HostPanelMsg {
             Self::MemoryPlaceholder => {
                 "No notes yet. When you chat with the AI about this host, useful facts are recorded here."
             }
+            Self::NotePlaceholder => "Optional; shown as a subtitle in the host list",
             Self::DevicePlaceholder => {
                 if cfg!(windows) {
                     "for example COM3"
@@ -174,6 +177,8 @@ pub struct HostForm {
     pub port: Entity<InputState>,
     pub username: Entity<InputState>,
     pub password: Entity<InputState>,
+    /// 主机备注（本机 `host_notes` / 同步 `HostRecord.note`）。
+    pub note: Entity<InputState>,
     pub group: Option<i64>,
     pub auth: AuthMethod,
     /// 私钥 / ssh-agent 认证时选的凭据；密码认证不用它（密码归主机，见 `host_form`）。
@@ -221,6 +226,7 @@ impl HostForm {
         host: Option<&Host>,
         group: Option<i64>,
         memory: Option<(String, Option<i64>)>,
+        note: &str,
     ) -> Self {
         let text = |value: String, cx: &mut Context<MainWindow>, window: &mut Window| {
             cx.new(|cx| InputState::new(window, cx).default_value(value))
@@ -242,6 +248,11 @@ impl HostForm {
             window,
         );
         let password = cx.new(|cx| InputState::new(window, cx).masked(true));
+        let note = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t(HostPanelMsg::NotePlaceholder))
+                .default_value(note.to_owned())
+        });
         let memory = memory.map(|(content, updated_at)| MemoryForm {
             input: cx.new(|cx| {
                 TextareaState::new(window, cx)
@@ -304,6 +315,7 @@ impl HostForm {
             port,
             username,
             password,
+            note,
             group: host.map_or(group, |h| h.group_id),
             auth: host.map_or(AuthMethod::Password, |h| h.auth_method),
             // 只有私钥 / agent 主机的关联才进「选凭据」下拉；密码主机的密码身份由保存规则管。
@@ -421,6 +433,7 @@ impl HostForm {
                 text(&self.port),
                 text(&self.username),
                 text(&self.password),
+                text(&self.note),
                 self.group,
                 self.auth,
                 self.identity,
@@ -501,7 +514,11 @@ impl MainWindow {
             .as_ref()
             .filter(|h| h.protocol.supports_ai_exec())
             .and_then(|h| self.read_memory(h.id));
-        let mut form = HostForm::new(window, cx, host.as_ref(), group, memory);
+        let note = host
+            .as_ref()
+            .and_then(|h| self.store.note_of(h.id))
+            .unwrap_or("");
+        let mut form = HostForm::new(window, cx, host.as_ref(), group, memory, note);
         if let Some(host) = &host
             && host.protocol.protocol == Protocol::Ssh
         {
@@ -1049,8 +1066,12 @@ impl MainWindow {
             }
         };
         // 先动这台主机的密码身份，再存主机，最后释放不再用的独占密码（见 `host_form::apply_save`）。
+        let note_text = form.note.read(cx).value().to_string();
         match self.store.save_host_plan(plan) {
             Ok(saved) => {
+                if let Err(err) = self.store.set_host_note(saved.id, &note_text) {
+                    self.notice_error(&err, window, cx);
+                }
                 self.close_host_props_now();
                 self.focus_content(window, cx);
                 self.tree.selected_host = Some(saved.id);

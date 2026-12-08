@@ -36,8 +36,11 @@ pub const SNAPSHOT_VERSION_PROTOCOLS: u32 = 2;
 /// 和 Key 静默丢掉。
 pub const SNAPSHOT_VERSION_BUILTIN_AI: u32 = 3;
 
+/// 主机记录带了 `note`（非空备注）时用这个版本写包，免得老客户端丢掉备注。
+pub const SNAPSHOT_VERSION_HOST_NOTES: u32 = 4;
+
 /// 这个版本能读的最高明文格式版本。
-pub const MAX_SNAPSHOT_VERSION: u32 = SNAPSHOT_VERSION_BUILTIN_AI;
+pub const MAX_SNAPSHOT_VERSION: u32 = SNAPSHOT_VERSION_HOST_NOTES;
 
 /// 墓碑保留 90 天。
 pub const TOMBSTONE_RETENTION_SECS: i64 = 90 * 24 * 60 * 60;
@@ -140,6 +143,10 @@ pub struct HostRecord {
     /// 不认识的键。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub protocol_options: Option<Value>,
+    /// 主机备注（列表副标题 / 表单「主机备注」）。缺键（老包）= 不改本机已有备注；
+    /// `Some` 则按 [`crate::store::host_notes::clean_note`] 写入或清空。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 fn default_proxy_mode() -> String {
@@ -385,11 +392,19 @@ impl HostRecord {
             && self.protocol == other.protocol
             && self.x11_forwarding == other.x11_forwarding
             && self.protocol_options == other.protocol_options
+            && self.note == other.note
     }
 
     /// 这条记录带了老版本（Z-SSH 0.2.14）不认识的字段，包必须用 [`SNAPSHOT_VERSION_PROTOCOLS`] 写。
     pub fn needs_protocol_format(&self) -> bool {
         self.protocol != "ssh" || self.x11_forwarding || self.protocol_options.is_some()
+    }
+
+    /// 带了非空备注：包必须用 [`SNAPSHOT_VERSION_HOST_NOTES`] 写。
+    pub fn needs_notes_format(&self) -> bool {
+        self.note
+            .as_deref()
+            .is_some_and(|note| !crate::store::host_notes::clean_note(note).is_empty())
     }
 }
 
@@ -498,17 +513,21 @@ impl SyncSnapshot {
                 == Some("builtin")
     }
 
-    /// 按内容算出写这份快照该用的明文格式版本：带内置助手内容用 [`SNAPSHOT_VERSION_BUILTIN_AI`]，
-    /// 其次有任何带新字段的主机用 [`SNAPSHOT_VERSION_PROTOCOLS`]，否则用 [`SNAPSHOT_VERSION`]
-    /// （旧版本照常能读）。
+    /// 按内容算出写这份快照该用的明文格式版本：有非空主机备注用 [`SNAPSHOT_VERSION_HOST_NOTES`]，
+    /// 带内置助手内容用 [`SNAPSHOT_VERSION_BUILTIN_AI`]，有协议新字段用 [`SNAPSHOT_VERSION_PROTOCOLS`]，
+    /// 否则用 [`SNAPSHOT_VERSION`]（旧版本照常能读）。
     pub fn required_version(&self) -> u32 {
-        if self.needs_builtin_ai_format() {
-            SNAPSHOT_VERSION_BUILTIN_AI
-        } else if self.hosts.iter().any(HostRecord::needs_protocol_format) {
-            SNAPSHOT_VERSION_PROTOCOLS
-        } else {
-            SNAPSHOT_VERSION
+        let mut version = SNAPSHOT_VERSION;
+        if self.hosts.iter().any(HostRecord::needs_protocol_format) {
+            version = version.max(SNAPSHOT_VERSION_PROTOCOLS);
         }
+        if self.needs_builtin_ai_format() {
+            version = version.max(SNAPSHOT_VERSION_BUILTIN_AI);
+        }
+        if self.hosts.iter().any(HostRecord::needs_notes_format) {
+            version = version.max(SNAPSHOT_VERSION_HOST_NOTES);
+        }
+        version
     }
 
     pub fn to_json(&self) -> Result<Vec<u8>, SyncError> {

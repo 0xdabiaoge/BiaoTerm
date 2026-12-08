@@ -505,6 +505,22 @@ impl MainWindow {
         cx.notify();
     }
 
+    pub(crate) fn toggle_show_specs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let next = !self.store.layout().show_specs;
+        if let Err(err) = self.store.set_show_specs(next) {
+            self.notice_error(&err, window, cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_show_latency(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let next = !self.store.layout().show_latency;
+        if let Err(err) = self.store.set_show_latency(next) {
+            self.notice_error(&err, window, cx);
+        }
+        cx.notify();
+    }
+
     // ---- 快速连接 ----
 
     /// 页面搜索框回车：写成 `user@host[:port]` 的就直接连（先问密码），不保存到主机库；

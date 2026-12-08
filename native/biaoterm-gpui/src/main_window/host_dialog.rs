@@ -73,6 +73,7 @@ enum HostDialogMsg {
     FieldUsername,
     FieldProtocol,
     FieldGroup,
+    FieldNote,
     FieldAuthMethod,
     FieldRouting,
     FieldJump,
@@ -175,6 +176,7 @@ impl Msg for HostDialogMsg {
             Self::FieldUsername => "用户名",
             Self::FieldProtocol => "协议",
             Self::FieldGroup => "分组",
+            Self::FieldNote => "主机备注",
             Self::FieldAuthMethod => "认证方式",
             Self::FieldRouting => "连接方式",
             Self::FieldJump => "跳板机",
@@ -288,6 +290,7 @@ impl Msg for HostDialogMsg {
             Self::FieldUsername => "Username",
             Self::FieldProtocol => "Protocol",
             Self::FieldGroup => "Group",
+            Self::FieldNote => "Host Note",
             Self::FieldAuthMethod => "Authentication",
             Self::FieldRouting => "Connection Method",
             Self::FieldJump => "Jump Host",
@@ -1163,6 +1166,12 @@ impl MainWindow {
                 )))
                 .into_any_element(),
             Row::Group => self.group_row(form, entity, tokens),
+            Row::Note => labelled(
+                t(HostDialogMsg::FieldNote),
+                compact::input(&form.note),
+                None,
+                tokens,
+            ),
             Row::Routing => self.routing_row(form, entity, tokens),
             Row::RoutingDetail => self.routing_detail_row(form, entity, tokens),
             Row::AdvancedHeader => {

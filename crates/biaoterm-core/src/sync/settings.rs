@@ -126,6 +126,9 @@ pub const SETTINGS_SYNC_CLASS: &[(&str, SyncMode)] = &[
     ("layout.vault_density", SyncMode::LocalOnly),
     // 主机页右边按手动 / 最近打开 / 名称排序（UI-16）：本机的使用习惯
     ("layout.vault_sort_mode", SyncMode::LocalOnly),
+    // 主机列表要不要显示「信息」(规格) / 「延迟」列：本机密度偏好，不同步
+    ("layout.vault_show_specs", SyncMode::LocalOnly),
+    ("layout.vault_show_latency", SyncMode::LocalOnly),
     // 主机树「不分组的主机平铺」的本机默认（UI-18）：首次启动按「是不是新用户」判断一次，只存本机，
     // 不能进同步包（不然几台电脑各判各的、合并时被当成冲突）；用户的明确选择在同步键 vault_ungrouped_flat
     ("layout.vault_flat_default", SyncMode::LocalOnly),

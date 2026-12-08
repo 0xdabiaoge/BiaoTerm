@@ -28,6 +28,7 @@ fn snapshot_with_host(name: &str) -> SyncSnapshot {
         protocol: "ssh".to_owned(),
         x11_forwarding: false,
         protocol_options: None,
+        note: None,
         created_at: 1,
         updated_at: 1,
         device_id: "dev-a".to_owned(),

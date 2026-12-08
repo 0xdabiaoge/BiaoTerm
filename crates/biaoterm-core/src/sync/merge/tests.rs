@@ -37,6 +37,7 @@ fn host(uid: &str, name: &str, updated: i64, device: &str) -> HostRecord {
         protocol: "ssh".to_owned(),
         x11_forwarding: false,
         protocol_options: None,
+        note: None,
         created_at: 1,
         updated_at: updated,
         device_id: device.to_owned(),

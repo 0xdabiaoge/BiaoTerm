@@ -635,6 +635,27 @@ pub fn apply_snapshot_guarded_with(
             }
         }
 
+        // 主机备注：老包没有 `note` 键（反序列化成 None）→ 不动本机已有备注；
+        // Some → 按 clean_note 写入或清空（空串删行）。
+        let now_unix = crate::store::hosts::now_unix();
+        for host in &snapshot.hosts {
+            let Some(note) = host.note.as_deref() else {
+                continue;
+            };
+            let Some(id) = host_ids.get(&host.uid).copied() else {
+                continue;
+            };
+            let cleaned = crate::store::host_notes::clean_note(note);
+            if cleaned.is_empty() {
+                tx.execute("DELETE FROM host_notes WHERE host_id = ?1", params![id])?;
+            } else {
+                tx.execute(
+                    "INSERT INTO host_notes (host_id, note, updated_at) VALUES (?1, ?2, ?3)                      ON CONFLICT(host_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at",
+                    params![id, cleaned, now_unix],
+                )?;
+            }
+        }
+
         // 设置：只动白名单里的键；同步包里没有的同步键删掉（恢复到包里的状态）。
         let wanted_settings: BTreeSet<&str> =
             snapshot.settings.keys().map(String::as_str).collect();

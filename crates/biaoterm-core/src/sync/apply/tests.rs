@@ -89,6 +89,7 @@ fn sample(device: &str) -> SyncSnapshot {
         protocol: "ssh".to_owned(),
         x11_forwarding: false,
         protocol_options: None,
+        note: None,
         created_at: 1,
         updated_at: 10,
         device_id: device.to_owned(),
@@ -577,4 +578,33 @@ fn unknown_enum_values_are_refused_before_anything_is_written() {
         assert_eq!(db.identity_list().unwrap().len(), 0, "{label}");
         assert_eq!(db.proxy_list().unwrap().len(), 0, "{label}");
     }
+}
+
+#[test]
+fn host_notes_from_the_package_are_written_and_old_packages_leave_local_notes() {
+    let sealer = FakeSealer(0x3C);
+    let db = Database::open_in_memory().expect("内存库");
+    let mut snapshot = sample("dev-b");
+    snapshot.hosts[0].note = Some("  机房 A  ".to_owned());
+    apply_snapshot(&db, &snapshot, &sealer, None, &[], 1_760_000_000).expect("导入");
+    let hosts = db.host_list().expect("主机");
+    assert_eq!(hosts.len(), 1);
+    let notes = db.host_notes_list().expect("备注");
+    assert_eq!(notes.get(&hosts[0].id).map(String::as_str), Some("机房 A"));
+
+    // 老包没有 note 键（None）：本机备注保留。
+    let mut older = sample("dev-c");
+    older.hosts[0].note = None;
+    older.hosts[0].name = "web-1-renamed".to_owned();
+    apply_snapshot(&db, &older, &sealer, None, &[], 1_760_000_001).expect("再导入");
+    let hosts = db.host_list().expect("主机");
+    assert_eq!(hosts[0].name, "web-1-renamed");
+    let notes = db.host_notes_list().expect("备注");
+    assert_eq!(notes.get(&hosts[0].id).map(String::as_str), Some("机房 A"));
+
+    // 显式空串：清空。
+    let mut cleared = sample("dev-d");
+    cleared.hosts[0].note = Some(String::new());
+    apply_snapshot(&db, &cleared, &sealer, None, &[], 1_760_000_002).expect("清空");
+    assert!(db.host_notes_list().expect("备注").is_empty());
 }

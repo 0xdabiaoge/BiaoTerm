@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 主机属性表单：「主机备注」输入框；保存写入 `host_notes`，列表副标题显示。
+- 同步 / 备份：`HostRecord.note`（可选）；快照带出非空备注并抬升明文格式版本到 4；导入时 `None` 保留本机备注，`Some` 写入或清空。
+- 主机页：「显示列」菜单可开关规格信息行与延迟列（`layout.vault_show_specs` / `layout.vault_show_latency`，本机）。
+
 ## [1.1.6] - 2026-12-08
 
 ### 修复

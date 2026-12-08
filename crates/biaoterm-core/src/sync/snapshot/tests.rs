@@ -226,3 +226,36 @@ fn missing_known_hosts_is_not_an_error() {
     assert!(snapshot.known_hosts.is_empty());
     assert_eq!(snapshot.record_count(), 0);
 }
+
+#[test]
+fn snapshot_includes_nonempty_host_notes_and_bumps_schema() {
+    let db = Database::open_in_memory().expect("内存库");
+    let host = db
+        .host_save(&HostDraft {
+            protocol: None,
+            id: None,
+            group_id: None,
+            name: "web-1".to_owned(),
+            host: "web1.example.internal".to_owned(),
+            port: 22,
+            username: "root".to_owned(),
+            auth_method: AuthMethod::Password,
+            identity_id: None,
+            proxy_id: None,
+            jump_host_id: None,
+            proxy_mode: ProxyMode::Default,
+            tags: Vec::new(),
+            sort: 0,
+            legacy_algorithms: false,
+        })
+        .expect("主机");
+    assert!(db.host_notes_set(host.id, "  生产机  ").expect("备注"));
+    let snapshot =
+        snapshot_local(&db, &crate::sync::sealer::DpapiSealer, "dev-a", None, 1).expect("快照");
+    assert_eq!(snapshot.hosts.len(), 1);
+    assert_eq!(snapshot.hosts[0].note.as_deref(), Some("生产机"));
+    assert_eq!(
+        snapshot.required_version(),
+        crate::sync::package::SNAPSHOT_VERSION_HOST_NOTES
+    );
+}

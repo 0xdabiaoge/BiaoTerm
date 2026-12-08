@@ -30,6 +30,8 @@ const FLAT_DEFAULT_KEY: &str = "layout.vault_flat_default";
 pub const VIEW_MODE_KEY: &str = "layout.vault_view_mode";
 pub const DENSITY_KEY: &str = "layout.vault_density";
 pub const SORT_MODE_KEY: &str = "layout.vault_sort_mode";
+pub const SHOW_SPECS_KEY: &str = "layout.vault_show_specs";
+pub const SHOW_LATENCY_KEY: &str = "layout.vault_show_latency";
 pub const RECENT_KEY: &str = "layout.recent_hosts";
 /// 主机树要不要画虚线连接线（本机设置，不同步，默认开）。
 pub const TREE_GUIDES_KEY: &str = "layout.vault_tree_guides";
@@ -87,13 +89,30 @@ impl Msg for StoreMsg {
 }
 
 /// 主机页右边卡片 / 列表的显示选项（本机布局，不同步）。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VaultLayout {
     pub view_mode: ViewMode,
     pub density: Density,
     pub sort_mode: SortMode,
+    /// 列表 / 卡片是否显示规格「信息」行（核数 / 内存 / 磁盘）。默认开。
+    pub show_specs: bool,
+    /// 列表 / 卡片是否显示延迟。默认开。
+    pub show_latency: bool,
     /// 最近打开的主机，最近的在前。
     pub recent: Vec<i64>,
+}
+
+impl Default for VaultLayout {
+    fn default() -> Self {
+        Self {
+            view_mode: ViewMode::default(),
+            density: Density::default(),
+            sort_mode: SortMode::default(),
+            show_specs: true,
+            show_latency: true,
+            recent: Vec::new(),
+        }
+    }
 }
 
 /// 把库里的主机变成保存草稿（原样带过去，改的字段由调用方覆盖）。
@@ -253,6 +272,14 @@ impl HostStore {
             ),
             sort_mode: SortMode::parse(
                 setting_text(db.setting_get(SORT_MODE_KEY).ok().flatten().as_deref()).as_deref(),
+            ),
+            show_specs: super::bar_settings::parse_bool(
+                setting_text(db.setting_get(SHOW_SPECS_KEY).ok().flatten().as_deref()).as_deref(),
+                true,
+            ),
+            show_latency: super::bar_settings::parse_bool(
+                setting_text(db.setting_get(SHOW_LATENCY_KEY).ok().flatten().as_deref()).as_deref(),
+                true,
             ),
             recent: parse_recent(
                 &setting_text(db.setting_get(RECENT_KEY).ok().flatten().as_deref())
@@ -439,6 +466,14 @@ impl HostStore {
         self.set_layout_text(SORT_MODE_KEY, mode.as_str())
     }
 
+    pub fn set_show_specs(&mut self, on: bool) -> Result<(), String> {
+        self.set_layout_text(SHOW_SPECS_KEY, if on { "true" } else { "false" })
+    }
+
+    pub fn set_show_latency(&mut self, on: bool) -> Result<(), String> {
+        self.set_layout_text(SHOW_LATENCY_KEY, if on { "true" } else { "false" })
+    }
+
     /// 打开了一台主机：记进「最近打开」。写失败只写日志，不打断连接。
     pub fn record_recent(&mut self, host_id: i64) {
         let current = self
@@ -530,8 +565,7 @@ impl HostStore {
             .filter(|s| !s.is_empty())
     }
 
-    /// 表单写入入口（主机属性备注字段接上后会用到）。
-    #[allow(dead_code)]
+    /// 表单写入入口：主机属性「主机备注」保存时调用。
     pub fn set_host_note(&mut self, host_id: i64, note: &str) -> Result<(), String> {
         let result = self.db()?.host_notes_set(host_id, note).map(|_| ());
         self.after_write(result)
@@ -848,6 +882,8 @@ mod tests {
         store.set_view_mode(ViewMode::List).expect("视图");
         store.set_density(Density::Comfortable).expect("疏密");
         store.set_sort_mode(SortMode::Recent).expect("排序");
+        store.set_show_specs(false).expect("信息列");
+        store.set_show_latency(false).expect("延迟列");
         store.record_recent(3);
         store.record_recent(5);
         store.record_recent(3);
@@ -855,6 +891,8 @@ mod tests {
         assert_eq!(layout.view_mode, ViewMode::List);
         assert_eq!(layout.density, Density::Comfortable);
         assert_eq!(layout.sort_mode, SortMode::Recent);
+        assert!(!layout.show_specs);
+        assert!(!layout.show_latency);
         assert_eq!(layout.recent, vec![3, 5]);
         // 键名和值的写法与 0.2.14 一致（JSON 字符串），两个版本读同一个库时互相认得。
         let db = store.db().expect("库");

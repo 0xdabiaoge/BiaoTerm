@@ -5,9 +5,9 @@
 //!
 //! | 协议 | 行（从上到下） |
 //! |---|---|
-//! | SSH | 名称 / 协议 / 地址 + 端口 / 认证方式 / 用户名 + 密码（或密钥）/ 分组 / 连接方式 / [代理或跳板机] / 高级设置（折叠：X11 转发、旧算法兼容、主机指纹）/ AI 记忆（折叠，只有已保存的主机有） |
-//! | Telnet | 名称 / 协议 / 地址 + 端口 / 用户名 + 密码 / 自动登录 [/ 提示词] / 分组 / 连接方式 / [代理或跳板机] / 高级设置（折叠：回车模式、本地回显、终端类型、编码、NAWS、纯 TCP） |
-//! | 串口 | 名称 / 协议 / 设备 + 波特率 / 分组 / 高级设置（折叠：数据位 / 校验 / 停止位、流控、换行、编码、本地回显） |
+//! | SSH | 名称 / 协议 / 地址 + 端口 / 认证方式 / 用户名 + 密码（或密钥）/ 分组 / 主机备注 / 连接方式 / [代理或跳板机] / 高级设置（折叠：X11 转发、旧算法兼容、主机指纹）/ AI 记忆（折叠，只有已保存的主机有） |
+//! | Telnet | 名称 / 协议 / 地址 + 端口 / 用户名 + 密码 / 自动登录 [/ 提示词] / 分组 / 主机备注 / 连接方式 / [代理或跳板机] / 高级设置（折叠：回车模式、本地回显、终端类型、编码、NAWS、纯 TCP） |
+//! | 串口 | 名称 / 协议 / 设备 + 波特率 / 分组 / 主机备注 / 高级设置（折叠：数据位 / 校验 / 停止位、流控、换行、编码、本地回显） |
 //!
 //! 校验出错时：字段下方红字，自动滚动到出错的那一行；出错字段在折叠区里就先展开它。
 
@@ -83,6 +83,8 @@ pub enum Row {
     /// Telnet：自动登录开着时的用户名 / 密码提示词。
     AutoLoginPrompts,
     Group,
+    /// 主机备注（列表副标题；同步进 HostRecord.note）。
+    Note,
     /// 连接方式分段按钮（SSH / Telnet）。
     Routing,
     /// 连接方式下面的代理 / 跳板机选择（直接连接时没有）。
@@ -107,6 +109,7 @@ impl Row {
             Self::AutoLogin => "auto_login",
             Self::AutoLoginPrompts => "auto_login_prompts",
             Self::Group => "group",
+            Self::Note => "note",
             Self::Routing => "routing",
             Self::RoutingDetail => "routing_detail",
             Self::AdvancedHeader => "advanced",
@@ -177,6 +180,7 @@ pub fn rows(state: LayoutState) -> Vec<Row> {
         Protocol::Serial => {}
     }
     list.push(Row::Group);
+    list.push(Row::Note);
     if state.protocol != Protocol::Serial {
         list.push(Row::Routing);
         if state.conn_mode != ConnMode::Direct {
@@ -270,6 +274,7 @@ mod tests {
                 "auth_method",
                 "credentials",
                 "group",
+                "note",
                 "routing",
                 "routing_detail",
                 "advanced"
@@ -288,6 +293,7 @@ mod tests {
                 "credentials",
                 "auto_login",
                 "group",
+                "note",
                 "routing",
                 "routing_detail",
                 "advanced"
@@ -307,7 +313,7 @@ mod tests {
     fn serial_has_neither_credentials_nor_routing() {
         assert_eq!(
             ids(state(Protocol::Serial)),
-            ["name", "protocol", "endpoint", "group", "advanced"]
+            ["name", "protocol", "endpoint", "group", "note", "advanced"]
         );
     }
 
@@ -335,7 +341,7 @@ mod tests {
             ..state(protocol)
         };
         assert_eq!(
-            &ids(open(Protocol::Ssh))[9..],
+            &ids(open(Protocol::Ssh))[10..],
             ["x11", "legacy", "fingerprint"]
         );
         assert_eq!(advanced_rows(Protocol::Telnet).len(), 4);
