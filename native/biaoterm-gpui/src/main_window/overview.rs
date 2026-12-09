@@ -957,7 +957,7 @@ fn overview_body(
         .child(section(
             t(OverviewMsg::Network),
             net_extra,
-            None,
+            Some(connections_button(entity.clone(), tokens)),
             net_chart(history, tokens),
             tokens,
         ));
@@ -967,6 +967,23 @@ fn overview_body(
             Some(stats.per_core_percent.len().to_string()),
             None,
             cores_section(&stats.per_core_percent, tokens),
+            tokens,
+        ));
+    }
+    // 进程 Top 靠近 XTerminal：紧接核心用量，避免落在系统/磁盘后面要往下滚才看见。
+    if !stats.top_processes.is_empty() || !stats.top_cpu_processes.is_empty() {
+        body = body.child(section(
+            t(OverviewMsg::Processes),
+            None,
+            Some(
+                h_flex()
+                    .gap_1p5()
+                    .items_center()
+                    .child(proc_mode_switch(entity, proc_mode, tokens))
+                    .child(process_manager_button(entity.clone(), tokens))
+                    .into_any_element(),
+            ),
+            processes_section(s, proc_mode, tokens),
             tokens,
         ));
     }
@@ -986,7 +1003,7 @@ fn overview_body(
             tokens,
         ));
     }
-    // 网卡一节永远画：「所有连接」按钮在它的标题上，没有网卡读数时也要能点。
+    // 网卡明细仍单独一节；「所有连接」入口已放在 Network 标题上。
     let nics = if stats.net_interfaces.is_empty() {
         div()
             .typo(Role::Caption, tokens)
@@ -997,27 +1014,11 @@ fn overview_body(
     };
     body = body.child(section(
         t(OverviewMsg::Nics),
+        Some(stats.net_interfaces.len().to_string()),
         None,
-        Some(connections_button(entity.clone(), tokens)),
         nics,
         tokens,
     ));
-    if !stats.top_processes.is_empty() || !stats.top_cpu_processes.is_empty() {
-        body = body.child(section(
-            t(OverviewMsg::Processes),
-            None,
-            Some(
-                h_flex()
-                    .gap_1p5()
-                    .items_center()
-                    .child(proc_mode_switch(entity, proc_mode, tokens))
-                    .child(process_manager_button(entity.clone(), tokens))
-                    .into_any_element(),
-            ),
-            processes_section(s, proc_mode, tokens),
-            tokens,
-        ));
-    }
     body.into_any_element()
 }
 
