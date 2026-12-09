@@ -234,6 +234,68 @@ pub fn version() -> u64 {
     state.version.wrapping_add(ssh)
 }
 
+/// 立刻再跑一轮 TCP 列表探测（主机页「刷新」按钮）。不嵌套加锁。
+pub fn request_refresh() {
+    ensure_tcp_loop();
+    FORCE_REFRESH
+        .get_or_init(|| AtomicBool::new(false))
+        .store(true, Ordering::SeqCst);
+    // 后台立刻起一轮，不等 45 秒间隔。
+    if let Ok(runtime) = crate::ssh_backend::runtime() {
+        runtime.spawn(async {
+            refresh_round().await;
+            FORCE_REFRESH
+                .get_or_init(|| AtomicBool::new(false))
+                .store(false, Ordering::SeqCst);
+        });
+    }
+}
+
+static FORCE_REFRESH: OnceLock<AtomicBool> = OnceLock::new();
+
+async fn refresh_round() {
+    if !probe_enabled() {
+        return;
+    }
+    let semaphore = Arc::new(tokio::sync::Semaphore::new(TCP_LIST_CONCURRENCY));
+    let targets: Vec<(i64, String, u16)> = {
+        let state = state().lock().unwrap_or_else(|p| p.into_inner());
+        state
+            .targets
+            .iter()
+            .map(|(id, (host, port))| (*id, host.clone(), *port))
+            .collect()
+    };
+    if targets.is_empty() {
+        return;
+    }
+    let mut joins = Vec::new();
+    for (id, host, port) in targets {
+        let permit = match semaphore.clone().acquire_owned().await {
+            Ok(p) => p,
+            Err(_) => break,
+        };
+        joins.push(tokio::spawn(async move {
+            let probe = TcpProbe::new(host, port);
+            let sample = match probe_once(&probe).await {
+                Some(s) => s,
+                None => Sample::Timeout,
+            };
+            drop(permit);
+            (id, sample)
+        }));
+    }
+    for join in joins {
+        if let Ok((id, sample)) = join.await {
+            let mut state = state().lock().unwrap_or_else(|p| p.into_inner());
+            if state.targets.contains_key(&id) {
+                state.tcp.insert(id, sample);
+                bump(&mut state);
+            }
+        }
+    }
+}
+
 static TCP_LOOP: OnceLock<AtomicBool> = OnceLock::new();
 
 fn ensure_tcp_loop() {
