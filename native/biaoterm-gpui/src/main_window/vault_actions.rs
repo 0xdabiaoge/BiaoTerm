@@ -204,6 +204,64 @@ impl MainWindow {
         self.open_host_props(None, group, window, cx);
     }
 
+    /// 切换收藏星标（列表星标 / 右键菜单）。
+    pub(crate) fn toggle_host_favorite(
+        &mut self,
+        host_id: i64,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Err(err) = self.store.toggle_favorite(host_id) {
+            tracing::warn!(%err, host_id, "切换收藏失败");
+        }
+        cx.notify();
+    }
+
+    /// 主机页「刷新」：立刻再探一轮列表延迟。
+    pub(crate) fn refresh_host_latency(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        crate::host_list_latency::request_refresh();
+        cx.notify();
+    }
+
+    /// 主机页「去敏 / 恢复数据显示」。
+    pub(crate) fn toggle_mask_data(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        let on = !self.store.layout().mask_data;
+        if let Err(err) = self.store.set_mask_data(on) {
+            tracing::warn!(%err, "切换去敏失败");
+        }
+        cx.notify();
+    }
+
+    /// 创建主机副本：复用同一套连接配置，名称加「 副本」。
+    pub(crate) fn duplicate_host(
+        &mut self,
+        host_id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(host) = self.store.host(host_id).cloned() else {
+            return;
+        };
+        let note = self.store.note_of(host_id).map(str::to_owned);
+        let mut draft = super::host_store::draft_of_host(&host);
+        draft.id = None;
+        draft.protocol = Some(host.protocol.clone());
+        draft.name = format!("{} 副本", host.name);
+        // 副本排在同组末尾附近：沿用原 sort，保存时库会处理。
+        match self.store.save_host(&draft) {
+            Ok(saved) => {
+                if let Some(note) = note.as_deref() {
+                    let _ = self.store.set_host_note(saved.id, note);
+                }
+                self.tree.selected_host = Some(saved.id);
+                self.open_host_props(Some(saved.id), None, window, cx);
+            }
+            Err(err) => {
+                self.notice_error(&err, window, cx);
+            }
+        }
+    }
+
     /// 打开这台主机的文件视图：主窗口里的 SFTP 标签（0.2.14 同样是主视图标签）。
     pub(crate) fn open_sftp(&mut self, host_id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if !self.caps_of(host_id).sftp {

@@ -18,7 +18,8 @@ use gpui_kit::*;
 use super::drag::{DragHost, DragItem, DropHint, Scope};
 use super::drag_scroll::ScrollArea;
 use super::page_logic::{
-    Density, OrderState, PageOptions, SortMode, ViewMode, page_hosts, ungrouped_label,
+    Density, OrderState, PageOptions, SortMode, ViewMode, mask_host_address, page_hosts,
+    ungrouped_label,
 };
 use super::protocol_form;
 use super::vault_menus::{HostMenuSpec, host_menu};
@@ -48,11 +49,26 @@ enum VaultMsg {
     NewHost,
     ImportSsh,
     QuickHint,
-    Properties,
     Connect,
     OldAlgorithm,
     /// `i18n::count` 的中文量词；英文走单复数，用不到它。
     HostCountSuffix,
+    Favorites,
+    RecentQuick,
+    Frequent,
+    EmptyFavorites,
+    EmptyFavoritesHint,
+    EmptyRecent,
+    EmptyRecentHint,
+    EmptyFrequent,
+    EmptyFrequentHint,
+    Edit,
+    More,
+    AddFavorite,
+    RemoveFavorite,
+    RefreshLatency,
+    MaskData,
+    ShowData,
 }
 
 impl crate::i18n::Msg for VaultMsg {
@@ -69,15 +85,30 @@ impl crate::i18n::Msg for VaultMsg {
             Self::ColLatency => "延迟",
             Self::NoMatchPrefix => "没有匹配「",
             Self::NoMatchSuffix => "」的主机",
-            Self::NoHosts => "还没有主机",
-            Self::AddHint => "添加一台主机，之后双击就能连接。",
+            Self::NoHosts => "暂无 SSH 连接",
+            Self::AddHint => "通过下方「新建主机」按钮添加首个连接。",
             Self::NewHost => "新建主机",
             Self::ImportSsh => "从 SSH 配置导入",
             Self::QuickHint => "也可以直接在搜索框里输入 user@host:port 回车，不保存直接连。",
-            Self::Properties => "属性…",
             Self::Connect => "连接",
             Self::OldAlgorithm => "旧算法",
             Self::HostCountSuffix => " 台",
+            Self::Favorites => "收藏",
+            Self::RecentQuick => "最近",
+            Self::Frequent => "常用",
+            Self::EmptyFavorites => "暂无收藏连接",
+            Self::EmptyFavoritesHint => "点击列表星标收藏常用主机。",
+            Self::EmptyRecent => "暂无最近连接",
+            Self::EmptyRecentHint => "连接过的主机会显示在这里。",
+            Self::EmptyFrequent => "暂无常用连接",
+            Self::EmptyFrequentHint => "近 10 天有连接行为后会显示在这里。",
+            Self::Edit => "编辑",
+            Self::More => "更多",
+            Self::AddFavorite => "加入收藏",
+            Self::RemoveFavorite => "取消收藏",
+            Self::RefreshLatency => "刷新延迟",
+            Self::MaskData => "去敏",
+            Self::ShowData => "恢复数据显示",
         }
     }
 
@@ -94,17 +125,32 @@ impl crate::i18n::Msg for VaultMsg {
             Self::ColLatency => "Latency",
             Self::NoMatchPrefix => "No hosts match \"",
             Self::NoMatchSuffix => "",
-            Self::NoHosts => "No hosts yet",
-            Self::AddHint => "Add a host and double-click it to connect.",
+            Self::NoHosts => "No SSH connections yet",
+            Self::AddHint => "Use the New Host button below to add your first connection.",
             Self::NewHost => "New Host",
             Self::ImportSsh => "Import from SSH Config",
             Self::QuickHint => {
                 "You can also type user@host:port in the search box and press Enter to connect without saving."
             }
-            Self::Properties => "Properties…",
             Self::Connect => "Connect",
             Self::OldAlgorithm => "Legacy algorithm",
             Self::HostCountSuffix => " ",
+            Self::Favorites => "Favorites",
+            Self::RecentQuick => "Recent",
+            Self::Frequent => "Frequent",
+            Self::EmptyFavorites => "No favorite connections yet",
+            Self::EmptyFavoritesHint => "Click the star in the list to favorite hosts.",
+            Self::EmptyRecent => "No recent connections yet",
+            Self::EmptyRecentHint => "Hosts you open will show up here.",
+            Self::EmptyFrequent => "No frequent connections yet",
+            Self::EmptyFrequentHint => "Hosts opened in the last 10 days show up here.",
+            Self::Edit => "Edit",
+            Self::More => "More",
+            Self::AddFavorite => "Add to Favorites",
+            Self::RemoveFavorite => "Remove from Favorites",
+            Self::RefreshLatency => "Refresh latency",
+            Self::MaskData => "Mask data",
+            Self::ShowData => "Show data",
         }
     }
 }
@@ -147,6 +193,12 @@ impl MainWindow {
                 selected: self.tree.selected_group,
                 mode: layout.sort_mode,
                 recent: &layout.recent,
+                favorites: &layout.favorites,
+                last_open: &layout.last_open,
+                now_secs: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs() as i64)
+                    .unwrap_or(0),
                 flat,
             },
         )
@@ -157,6 +209,9 @@ impl MainWindow {
         let has_hosts = !self.store.hosts().is_empty();
         let title = match self.tree.selected_group {
             GroupSel::All => crate::i18n::t(VaultMsg::AllHosts).to_owned(),
+            GroupSel::Favorites => crate::i18n::t(VaultMsg::Favorites).to_owned(),
+            GroupSel::Recent => crate::i18n::t(VaultMsg::RecentQuick).to_owned(),
+            GroupSel::Frequent => crate::i18n::t(VaultMsg::Frequent).to_owned(),
             GroupSel::Ungrouped if flat => crate::i18n::t(VaultMsg::AllHosts).to_owned(),
             GroupSel::Ungrouped => ungrouped_label(false).to_owned(),
             GroupSel::Group(id) => self.store.groups().iter().find(|g| g.id == id).map_or_else(
@@ -282,6 +337,37 @@ impl MainWindow {
                 })
         };
 
+        let mask_on = layout.mask_data;
+        let refresh_button = icon_only_button(
+            "vault-refresh-latency",
+            Icon::new(crate::icons::Ico::RotateCcw),
+            crate::i18n::t(VaultMsg::RefreshLatency).to_owned(),
+            false,
+            tokens,
+        )
+        .on_click(act_click(&entity, |this, window, cx| {
+            this.refresh_host_latency(window, cx)
+        }));
+        let mask_button = icon_only_button(
+            "vault-mask-data",
+            Icon::new(if mask_on {
+                crate::icons::Ico::ShieldCheck
+            } else {
+                crate::icons::Ico::ShieldAlert
+            }),
+            crate::i18n::t(if mask_on {
+                VaultMsg::ShowData
+            } else {
+                VaultMsg::MaskData
+            })
+            .to_owned(),
+            mask_on,
+            tokens,
+        )
+        .on_click(act_click(&entity, |this, window, cx| {
+            this.toggle_mask_data(window, cx)
+        }));
+
         let header = h_flex()
             .flex_none()
             .flex_wrap()
@@ -347,6 +433,8 @@ impl MainWindow {
                             .rounded_full()
                             .border_1()
                             .border_color(tokens.border)
+                            .child(refresh_button)
+                            .child(mask_button)
                             .child(columns_button),
                     ),
             );
@@ -359,7 +447,7 @@ impl MainWindow {
         self.sync_vault_nav(shown.iter().map(|host| host.id).collect(), nav_columns, cx);
 
         let body: AnyElement = if shown.is_empty() {
-            self.vault_empty(has_hosts, &query, tokens, cx)
+            self.vault_empty(has_hosts, self.tree.selected_group, &query, tokens, cx)
                 .into_any_element()
         } else {
             let available = (page_width - 32.0).max(120.0);
@@ -471,6 +559,7 @@ impl MainWindow {
     fn vault_empty(
         &self,
         has_hosts: bool,
+        selected: GroupSel,
         query: &str,
         tokens: &Tokens,
         cx: &mut Context<Self>,
@@ -486,6 +575,36 @@ impl MainWindow {
                 .into_any_element();
         }
         if has_hosts {
+            let quick_empty = match selected {
+                GroupSel::Favorites => {
+                    Some((VaultMsg::EmptyFavorites, VaultMsg::EmptyFavoritesHint))
+                }
+                GroupSel::Recent => Some((VaultMsg::EmptyRecent, VaultMsg::EmptyRecentHint)),
+                GroupSel::Frequent => Some((VaultMsg::EmptyFrequent, VaultMsg::EmptyFrequentHint)),
+                _ => None,
+            };
+            if let Some((title, hint)) = quick_empty
+                && query.trim().is_empty()
+            {
+                    return v_flex()
+                        .py_16()
+                        .gap_2()
+                        .items_center()
+                        .text_color(tokens.text_muted)
+                        .child(Icon::new(crate::icons::Ico::Star).size_8())
+                        .child(
+                            div()
+                                .typo(Role::GroupTitle, tokens)
+                                .child(crate::i18n::t(title)),
+                        )
+                        .child(
+                            div()
+                                .typo(Role::Body, tokens)
+                                .text_color(tokens.text_muted)
+                                .child(crate::i18n::t(hint)),
+                        )
+                        .into_any_element();
+            }
             return v_flex()
                 .py_16()
                 .gap_2()
@@ -578,38 +697,27 @@ impl MainWindow {
             .into_any_element()
     }
 
-    /// 卡片 / 行上的「编辑」「连接」按钮；点击不冒泡成卡片的单击 / 双击。
+    /// 卡片 / 行上的「连接 / 编辑 / 更多」；点击不冒泡成卡片的单击 / 双击。
     fn card_buttons(
         &self,
         host: &Host,
         compact: bool,
         with_label: bool,
+        order: OrderState,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let entity = cx.entity();
         let id = host.id;
+        let spec = HostMenuSpec::new(self, id, order);
+        let menu_entity = entity.clone();
         h_flex()
             .flex_none()
             .gap(px(if compact { 6.0 } else { 8.0 }))
             .items_center()
-            .child(
-                Button::new(("host-edit", id as usize))
-                    .compact()
-                    .ghost()
-                    .icon(crate::icons::Ico::Pencil)
-                    .tooltip(crate::i18n::t(VaultMsg::Properties))
-                    .on_click({
-                        let entity = entity.clone();
-                        move |_, window, cx| {
-                            cx.stop_propagation();
-                            entity.update(cx, |this, cx| this.edit_host(id, window, cx));
-                        }
-                    }),
-            )
             .child({
                 let button = Button::new(("host-connect", id as usize))
                     .compact()
-                    .secondary()
+                    .success()
                     .icon(IconName::Play)
                     .tooltip(crate::i18n::t(VaultMsg::Connect));
                 let button = if with_label {
@@ -621,6 +729,60 @@ impl MainWindow {
                     cx.stop_propagation();
                     entity.update(cx, |this, cx| this.open_host(id, window, cx));
                 })
+            })
+            .child({
+                let entity = menu_entity.clone();
+                let button = Button::new(("host-edit", id as usize))
+                    .compact()
+                    .ghost()
+                    .icon(crate::icons::Ico::Pencil)
+                    .tooltip(crate::i18n::t(VaultMsg::Edit));
+                let button = if with_label {
+                    button.label(crate::i18n::t(VaultMsg::Edit))
+                } else {
+                    button
+                };
+                button.on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    entity.update(cx, |this, cx| this.edit_host(id, window, cx));
+                })
+            })
+            .child(
+                Button::new(("host-more", id as usize))
+                    .compact()
+                    .ghost()
+                    .icon(crate::icons::Ico::Ellipsis)
+                    .tooltip(crate::i18n::t(VaultMsg::More))
+                    .dropdown_menu(move |menu, window, cx| {
+                        host_menu(menu, &spec, &menu_entity, window, cx)
+                    }),
+            )
+    }
+
+    /// 列表 / 卡片左侧的收藏星标。
+    fn favorite_star(&self, host_id: i64, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let on = self.store.is_favorite(host_id);
+        let tokens = Tokens::current(cx);
+        let _ = tokens; // reserved if we later tint the filled star
+        Button::new(("host-star", host_id as usize))
+            .compact()
+            .ghost()
+            .icon(if on {
+                crate::icons::Ico::StarFill
+            } else {
+                crate::icons::Ico::Star
+            })
+            .tooltip(crate::i18n::t(if on {
+                VaultMsg::RemoveFavorite
+            } else {
+                VaultMsg::AddFavorite
+            }))
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                entity.update(cx, |this, cx| {
+                    this.toggle_host_favorite(host_id, window, cx)
+                });
             })
     }
 
@@ -708,7 +870,17 @@ impl MainWindow {
         let hover = tokens.subtle;
         let spec = HostMenuSpec::new(self, id, order);
         let menu_entity = entity.clone();
-        let detail: SharedString = protocol_form::host_detail(host).into();
+        let detail: SharedString = {
+            let raw = protocol_form::host_detail(host);
+            if self.store.layout().mask_data {
+                // 去敏只遮地址段；端口 / 用户名仍可见便于辨认。
+                let addr = mask_host_address(&host.host);
+                raw.replace(&host.host, &addr)
+            } else {
+                raw
+            }
+            .into()
+        };
         let badges = h_flex()
             .flex_1()
             .min_w_0()
@@ -739,6 +911,7 @@ impl MainWindow {
         let top = h_flex()
             .gap_2p5()
             .items_center()
+            .child(self.favorite_star(id, cx))
             .child(
                 // 连上过、探测出系统的 SSH 主机：发行版图标；否则是协议图标。
                 match self
@@ -834,7 +1007,7 @@ impl MainWindow {
                 })
             })
             .when(compact && !has_badges, |d| {
-                d.child(self.card_buttons(host, compact, false, cx))
+                d.child(self.card_buttons(host, compact, false, order, cx))
             });
         let el = v_flex()
             .id(("host-card", id as usize))
@@ -884,7 +1057,7 @@ impl MainWindow {
                         .gap_2()
                         .pt(px(if compact { 0.0 } else { 4.0 }))
                         .child(badges)
-                        .child(self.card_buttons(host, compact, false, cx)),
+                        .child(self.card_buttons(host, compact, false, order, cx)),
                 )
             })
             .on_click({
@@ -965,6 +1138,7 @@ impl MainWindow {
                 }
             }))
             .children(self.insert_line(id, false, tokens))
+            .child(self.favorite_star(id, cx))
             .child(
                 match self
                     .store
@@ -1028,7 +1202,15 @@ impl MainWindow {
                             .truncate()
                             .typo(Role::Caption, tokens)
                             .font_family(crate::fonts::mono_text_family())
-                            .child(SharedString::from(protocol_form::host_detail(host))),
+                            .child(SharedString::from({
+                                let raw = protocol_form::host_detail(host);
+                                if self.store.layout().mask_data {
+                                    let addr = mask_host_address(&host.host);
+                                    raw.replace(&host.host, &addr)
+                                } else {
+                                    raw
+                                }
+                            })),
                     )
                     .when(show_specs && !specs_line.is_empty(), |d| {
                         d.child(
@@ -1064,7 +1246,7 @@ impl MainWindow {
                         .child(SharedString::from(group_label)),
                 )
             })
-            .child(self.card_buttons(host, compact, !narrow, cx))
+            .child(self.card_buttons(host, compact, !narrow, order, cx))
             .on_click({
                 let entity = entity.clone();
                 move |event, window, cx| {

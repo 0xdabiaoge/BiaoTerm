@@ -74,6 +74,8 @@ pub struct HostMenuSpec {
     pub order: OrderState,
     /// 平铺模式下顶层主机多一项「按名字重新排序（顶层主机）」。
     pub reset_top: bool,
+    /// 这台主机现在是不是收藏。
+    pub is_favorite: bool,
 }
 
 impl HostMenuSpec {
@@ -105,6 +107,7 @@ impl HostMenuSpec {
             step: window_state.host_step_state(host_id),
             order,
             reset_top: flat && current_group.is_none(),
+            is_favorite: store.is_favorite(host_id),
         }
     }
 }
@@ -136,6 +139,8 @@ pub enum HostMenuItem {
     CopyAddress,
     CopyPassword,
     CopyInfo,
+    Duplicate,
+    ToggleFavorite,
     InstallKey,
     Forwards,
     MoveToGroup,
@@ -158,6 +163,8 @@ impl HostMenuItem {
             Self::CopyName | Self::CopyAddress | Self::CopyPassword | Self::CopyInfo => {
                 IconName::Copy.into()
             }
+            Self::Duplicate => Ico::Files.into(),
+            Self::ToggleFavorite => Ico::Star.into(),
             Self::InstallKey => Ico::KeyRound.into(),
             Self::Forwards => Ico::ArrowLeftRight.into(),
             Self::MoveToGroup => Ico::FolderInput.into(),
@@ -181,6 +188,8 @@ impl HostMenuItem {
             Self::CopyAddress => t(Key::MenuCopyAddress),
             Self::CopyPassword => t(Key::MenuCopyPassword),
             Self::CopyInfo => t(Key::MenuCopyInfo),
+            Self::Duplicate => t(Key::MenuDuplicate),
+            Self::ToggleFavorite => t(Key::MenuAddFavorite),
             Self::InstallKey => t(Key::MenuInstallPubkey),
             Self::Forwards => t(Key::MenuForwards),
             Self::MoveToGroup => t(Key::MenuMoveToGroup),
@@ -205,6 +214,8 @@ pub fn host_menu_items(spec: &HostMenuSpec) -> Vec<HostMenuItem> {
     }
     items.extend([
         CopyInfo,
+        Duplicate,
+        ToggleFavorite,
         InstallKey,
         Delete,
         Forwards,
@@ -279,6 +290,23 @@ pub fn host_menu(
                     this.copy_host_info(id, window, cx)
                 })),
             ),
+            HostMenuItem::Duplicate => menu.item(
+                line(item.label().into()).on_click(run(entity, move |this, window, cx| {
+                    this.duplicate_host(id, window, cx)
+                })),
+            ),
+            HostMenuItem::ToggleFavorite => {
+                let label = if spec.is_favorite {
+                    crate::i18n::t(Key::MenuRemoveFavorite)
+                } else {
+                    crate::i18n::t(Key::MenuAddFavorite)
+                };
+                menu.item(
+                    line(label.into()).on_click(run(entity, move |this, window, cx| {
+                        this.toggle_host_favorite(id, window, cx)
+                    })),
+                )
+            }
             HostMenuItem::InstallKey => menu.item(
                 ssh_only(spec.caps.ssh, line(item.label().into()))
                     .on_click(run(entity, move |this, window, cx| {
@@ -509,6 +537,7 @@ mod tests {
             step: (true, true),
             order: OrderState::Manual,
             reset_top: false,
+            is_favorite: false,
         }
     }
 
@@ -553,6 +582,8 @@ mod tests {
                 "复制地址",
                 "复制密码",
                 "复制连接信息",
+                "创建副本",
+                "加入收藏",
                 "安装公钥…",
                 "删除",
                 "端口转发…",
