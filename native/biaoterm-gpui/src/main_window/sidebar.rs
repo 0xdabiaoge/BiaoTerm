@@ -603,7 +603,7 @@ impl MainWindow {
             .bg(tokens.surface)
             .rounded(px(crate::app_theme::PANEL_RADIUS))
             .child(top)
-            .when(!files_page && !commands_page, |tree| {
+            .when(!files_page && !commands_page && !history_page, |tree| {
                 tree.child(
                     div().px_2().pt_2().pb_2().child(
                         Input::new(&self.tree_query)

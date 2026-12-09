@@ -290,6 +290,25 @@ impl MainWindow {
         cx.notify();
     }
 
+    /// 左侧页签点击：0 主机，1 文件，2 命令，3 历史（没有文件页时 1 是命令）。
+    fn pick_sidebar_tab(
+        &mut self,
+        index: usize,
+        window: &mut ::gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let with_files = self.sidebar_mode(cx) || self.nav.view == MainView::Terminal;
+        let on_terminal = self.nav.view == MainView::Terminal;
+        match (with_files, index) {
+            (_, 0) => self.show_sidebar_hosts(cx),
+            (true, 1) => self.show_sidebar_files(window, cx),
+            (true, 2) | (false, 1) => self.show_sidebar_commands(cx),
+            (true, 3) if on_terminal => self.show_sidebar_history(cx),
+            (false, 2) if on_terminal => self.show_sidebar_history(cx),
+            _ => {}
+        }
+    }
+
     /// 侧边栏顶部页切换：终端页始终「主机 / 文件 / 命令」（对齐 XT 左栏）；文件页在左侧展示。
     pub(super) fn render_sidebar_switch(
         &self,
@@ -323,6 +342,37 @@ impl MainWindow {
                 page == SidePage::History,
                 None,
             ));
+        }
+        // 四个页签在窄侧边栏里挤成一行会互相盖住：拆成两行，每行两个。
+        if tabs.len() >= 4 {
+            let top = tabs[..2].to_vec();
+            let bottom = tabs[2..].to_vec();
+            let e1 = entity.clone();
+            let e2 = entity.clone();
+            return v_flex()
+                .w_full()
+                .gap_0p5()
+                .child(segmented_bar(
+                    "sidebar-page-top",
+                    top,
+                    tokens,
+                    move |index, window, cx| {
+                        e1.update(cx, |this, cx| {
+                            this.pick_sidebar_tab(index, window, cx);
+                        });
+                    },
+                ))
+                .child(segmented_bar(
+                    "sidebar-page-bottom",
+                    bottom,
+                    tokens,
+                    move |index, window, cx| {
+                        e2.update(cx, |this, cx| {
+                            this.pick_sidebar_tab(index + 2, window, cx);
+                        });
+                    },
+                ))
+                .into_any_element();
         }
         segmented_bar(
             "sidebar-page",

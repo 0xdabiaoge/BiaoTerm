@@ -131,6 +131,7 @@ pub fn segmented_bar(
                         .justify_center()
                         .rounded_full()
                         .text_sm()
+                        .overflow_hidden()
                         .truncate()
                         .child(SharedString::from(label));
                     match (selected, locked) {
