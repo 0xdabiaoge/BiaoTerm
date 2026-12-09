@@ -462,29 +462,46 @@ fn usage_text(used: Option<f64>, total: Option<f64>, digits: usize) -> String {
 fn cores_section(cores: &[Option<u8>], tokens: &Tokens) -> AnyElement {
     let cells = cores.iter().enumerate().map(|(index, percent)| {
         let fraction = f32::from(percent.unwrap_or(0).min(100)) / 100.0;
-        div()
-            .id(("overview-core", index))
-            .relative()
-            .w(px(22.0))
-            .h(px(32.0))
-            .rounded_sm()
-            .overflow_hidden()
-            .bg(tokens.subtle)
+        // 低负载时填充只有几像素，看着像一条平线：柱下标出百分比，柱身加一圈细边框。
+        let label = percent.map_or_else(|| "—".to_owned(), |p| format!("{}%", p.min(100)));
+        v_flex()
+            .w(px(24.0))
+            .flex_none()
+            .items_center()
+            .gap_0p5()
             .child(
                 div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(::gpui::relative(fraction))
-                    .bg(ring_color(*percent, tokens)),
+                    .id(("overview-core", index))
+                    .relative()
+                    .w(px(22.0))
+                    .h(px(32.0))
+                    .rounded_sm()
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(tokens.border)
+                    .bg(tokens.subtle)
+                    .child(
+                        div()
+                            .absolute()
+                            .bottom_0()
+                            .left_0()
+                            .right_0()
+                            .h(::gpui::relative(fraction))
+                            .bg(ring_color(*percent, tokens)),
+                    ),
+            )
+            .child(
+                div()
+                    .text_xs_ui()
+                    .text_color(tokens.text_muted)
+                    .child(::gpui::SharedString::from(label)),
             )
     });
     div()
         .flex()
         .flex_wrap()
         .gap_1()
-        .max_h(px(160.0))
+        .max_h(px(200.0))
         .overflow_hidden()
         .children(cells)
         .into_any_element()
