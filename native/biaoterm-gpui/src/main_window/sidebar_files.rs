@@ -420,6 +420,8 @@ impl MainWindow {
         if self.docks.side_page != SidePage::History {
             self.docks.side_page = SidePage::History;
         }
+        // 打开这一页时重读一次，之前记下的命令马上能看到。
+        self.history_reload(cx);
         cx.notify();
     }
 

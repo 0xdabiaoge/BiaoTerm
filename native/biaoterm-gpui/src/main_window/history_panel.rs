@@ -227,7 +227,12 @@ impl MainWindow {
     // ---- 开关 ----
 
     pub(super) fn history_panel_visible(&self) -> bool {
-        self.panels_on_page() && self.panels.visible() == Some(COMMAND_HISTORY)
+        let right = self.panels_on_page() && self.panels.visible() == Some(COMMAND_HISTORY);
+        // 左侧「历史」页也画同一份内容：它开着时同样要跟着新记录刷新。
+        let left = !self.tree.collapsed
+            && self.nav.view == crate::main_window::MainView::Terminal
+            && self.docks.side_page == super::sidebar_files::SidePage::History;
+        right || left
     }
 
     /// 状态栏按钮：开 / 关命令历史面板（侧栏同一时间只显示一个面板，开它会换掉快捷命令管理）。
@@ -249,7 +254,7 @@ impl MainWindow {
     }
 
     /// 无条件重读活动窗格对应的桶。
-    fn history_reload(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn history_reload(&mut self, cx: &mut Context<Self>) {
         let bucket = self
             .workspace
             .read(cx)
