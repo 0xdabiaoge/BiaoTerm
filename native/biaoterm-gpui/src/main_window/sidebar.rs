@@ -452,8 +452,7 @@ impl MainWindow {
                     .child(t(SidebarMsg::HostsTitle))
                     .into_any_element(),
             })
-            // 文件页上不放「新建主机 / 新建分组」（它们属于主机页），但留出同样宽的空位，切换页时两段切换的宽度不跳。
-            .when(files_page || commands_page || history_page, |top| top.child(div().flex_none().w(px(88.0))))
+            // 四个页签需要整段宽度；文件 / 命令 / 历史页不再为「新建主机」留 88px 空位。
             .when(!files_page && !commands_page && !history_page, |top| {
                 top.child(h_flex().flex_none().gap_1().items_center().children(
                     HEADER_ACTIONS.iter().map(|action| {
