@@ -1149,7 +1149,7 @@ impl MainWindow {
             .children(self.insert_line(id, false, tokens))
             .child(self.favorite_star(id, cx))
             .child({
-                // 系统图标独占一列，避免延迟文字画到图标上。
+                // 系统图标独占固定槽，和延迟列分开。
                 let icon = match self
                     .store
                     .os_icon_of(host)
@@ -1167,8 +1167,9 @@ impl MainWindow {
                         .into_any_element(),
                 };
                 div()
-                    .w(px(20.0))
-                    .h(px(20.0))
+                    .id(("host-os", id as usize))
+                    .w(px(22.0))
+                    .h(px(22.0))
                     .flex_none()
                     .overflow_hidden()
                     .flex()
@@ -1189,15 +1190,15 @@ impl MainWindow {
                         }
                         None => (SharedString::from("—"), None),
                     };
-                    // 「超时」两字需要比 64 更稳的槽；overflow_hidden 防止盖住左右列。
+                    // 固定宽槽 + truncate：超时 / 12ms / — 都呆在这一列里，不画到系统图标上。
                     let mut cell = div()
                         .id(("host-latency", id as usize))
-                        .w(px(52.0))
+                        .w(px(56.0))
+                        .min_w(px(56.0))
+                        .max_w(px(56.0))
                         .flex_none()
                         .overflow_hidden()
-                        .flex()
-                        .items_center()
-                        .justify_end()
+                        .truncate()
                         .typo(Role::Caption, tokens)
                         .font_family(crate::fonts::mono_text_family())
                         .child(label);

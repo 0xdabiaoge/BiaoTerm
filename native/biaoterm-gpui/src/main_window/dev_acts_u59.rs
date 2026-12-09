@@ -129,18 +129,24 @@ fn run_inner(
             let [host_name, address, port, user] = parts.as_slice() else {
                 return Err("u59_seed_host:<名字>:<地址>:<端口>:<用户名>".to_owned());
             };
+            let address = (*address).to_owned();
+            let proxy_mode = if matches!(address.as_str(), "127.0.0.1" | "localhost" | "::1") {
+                ProxyMode::None
+            } else {
+                ProxyMode::Default
+            };
             let draft = HostDraft {
                 id: None,
                 group_id: None,
                 name: (*host_name).to_owned(),
-                host: (*address).to_owned(),
+                host: address,
                 port: port.parse().map_err(|_| "端口要是数字")?,
                 username: (*user).to_owned(),
                 auth_method: AuthMethod::Password,
                 identity_id: None,
                 proxy_id: None,
                 jump_host_id: None,
-                proxy_mode: ProxyMode::Default,
+                proxy_mode,
                 tags: Vec::new(),
                 sort: 0,
                 legacy_algorithms: false,
