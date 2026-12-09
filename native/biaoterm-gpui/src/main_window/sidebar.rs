@@ -432,29 +432,13 @@ impl MainWindow {
         let top_hover = tokens.hover;
         let top_text = tokens.text;
         let top_muted = tokens.text_muted;
-        let top = h_flex()
-            .gap_1()
-            .items_center()
-            .justify_between()
-            .px_2p5()
-            .pt_2()
-            .child(match side_switch {
-                Some(switch) => div()
-                    .flex_1()
-                    .min_w_0()
-                    .mr_1()
-                    .child(switch)
-                    .into_any_element(),
-                None => div()
-                    .pl_1()
-                    .typo(Role::NavGroup, tokens)
-                    .font_weight(::gpui::FontWeight::MEDIUM)
-                    .child(t(SidebarMsg::HostsTitle))
-                    .into_any_element(),
-            })
-            // 四个页签需要整段宽度；文件 / 命令 / 历史页不再为「新建主机」留 88px 空位。
-            .when(!files_page && !commands_page && !history_page, |top| {
-                top.child(h_flex().flex_none().gap_1().items_center().children(
+        let hosts_header = !files_page && !commands_page && !history_page;
+        let mut header_actions = hosts_header.then(|| {
+            h_flex()
+                .flex_none()
+                .gap_1()
+                .items_center()
+                .children(
                     HEADER_ACTIONS.iter().map(|action| {
                         let entity = entity.clone();
                         let kind = action.kind;
@@ -492,7 +476,35 @@ impl MainWindow {
                             })
                             .into_any_element()
                     }),
-                ))
+                )
+        });
+        // 终端页是两排四个页签：主机页的新建按钮放到页签下方，页签才能占满侧边栏宽度。
+        let actions_below_tabs = side_switch.is_some() && self.nav.view == MainView::Terminal;
+        let top = h_flex()
+            .gap_1()
+            .items_center()
+            .justify_between()
+            .px_2p5()
+            .pt_2()
+            .child(match side_switch {
+                Some(switch) => div()
+                    .flex_1()
+                    .min_w_0()
+                    .mr_1()
+                    .child(switch)
+                    .into_any_element(),
+                None => div()
+                    .pl_1()
+                    .typo(Role::NavGroup, tokens)
+                    .font_weight(::gpui::FontWeight::MEDIUM)
+                    .child(t(SidebarMsg::HostsTitle))
+                    .into_any_element(),
+            })
+            // 四个页签需要整段宽度；文件 / 命令 / 历史页不再为「新建主机」留 88px 空位。
+            .children(if actions_below_tabs {
+                None
+            } else {
+                header_actions.take()
             });
 
         // 虚线连接线：设置里可以关；关了就不算。
@@ -602,6 +614,16 @@ impl MainWindow {
             .bg(tokens.surface)
             .rounded(px(crate::app_theme::PANEL_RADIUS))
             .child(top)
+            .when(actions_below_tabs, |tree| {
+                tree.children(header_actions.take().map(|actions| {
+                    h_flex()
+                        .w_full()
+                        .justify_end()
+                        .px_2p5()
+                        .pt_1()
+                        .child(actions)
+                }))
+            })
             .when(!files_page && !commands_page && !history_page, |tree| {
                 tree.child(
                     div().px_2().pt_2().pb_2().child(
