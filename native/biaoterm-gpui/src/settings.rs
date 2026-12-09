@@ -128,10 +128,10 @@ pub enum SftpOpenIn {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SftpDockSide {
-    /// 终端右侧的双栏文件面板（老安装 / 坏值兜底）。
+    /// 终端右侧的双栏文件面板（出厂默认，和以前一样）。
     #[default]
     Right,
-    /// 左侧边栏里的单栏文件列表（新装默认，边看终端边用）。
+    /// 左侧边栏里的单栏文件列表（边看终端边用的紧凑模式）。
     Sidebar,
 }
 
@@ -295,8 +295,7 @@ impl Default for UiSettings {
             sftp_local_dir: SftpLocalDir::Downloads,
             sftp_local_dir_custom: String::new(),
             sftp_follow_cwd: false,
-            // 默认左侧边栏：终端页露出「主机 / 文件 / 命令」，对齐 XT 左栏。
-            sftp_dock_side: SftpDockSide::Sidebar,
+            sftp_dock_side: SftpDockSide::Right,
         }
     }
 }
@@ -1052,13 +1051,13 @@ mod tests {
         }
     }
 
-    /// V2-U46：新装默认左侧边栏（XT 左栏文件）；缺字段同 Default（左侧）；坏值仍按右侧兜底，
-    /// 且坏值不连累同一份文件里的别的字段；存下来的写法固定；恢复本页默认回到左侧。
+    /// V2-U46：「停靠位置」默认右侧；老文件缺字段、值写成未知名字 / 数字 / null / 数组 / 对象都按右侧，
+    /// 且坏值不连累同一份文件里的别的字段；存下来的写法固定；恢复本页默认回到右侧。
     #[test]
     fn the_dock_side_defaults_to_the_right_and_bad_values_fall_back_without_hurting_the_rest() {
-        assert_eq!(UiSettings::default().sftp_dock_side, SftpDockSide::Sidebar);
+        assert_eq!(UiSettings::default().sftp_dock_side, SftpDockSide::Right);
         let old: UiSettings = serde_json::from_str(r#"{"font_size": 15.0}"#).expect("旧文件");
-        assert_eq!(old.sftp_dock_side, SftpDockSide::Sidebar, "缺字段走结构体 Default（新装左侧）");
+        assert_eq!(old.sftp_dock_side, SftpDockSide::Right, "缺字段");
         for bad in [
             r#""left""#,
             r#""SIDEBAR""#,
@@ -1089,11 +1088,11 @@ mod tests {
         let json = serde_json::to_string(&all_changed()).unwrap();
         assert!(json.contains("\"sftp_dock_side\":\"sidebar\""), "{json}");
         let json = serde_json::to_string(&UiSettings::default()).unwrap();
-        assert!(json.contains("\"sftp_dock_side\":\"sidebar\""), "{json}");
-        // 恢复本页默认：回到左侧边栏，其余页的字段不动。
+        assert!(json.contains("\"sftp_dock_side\":\"right\""), "{json}");
+        // 恢复本页默认：回到右侧，其余页的字段不动。
         let mut s = all_changed();
         s.reset_sftp_page();
-        assert_eq!(s.sftp_dock_side, SftpDockSide::Sidebar);
+        assert_eq!(s.sftp_dock_side, SftpDockSide::Right);
         let mut other = all_changed();
         other.reset_appearance_page();
         other.reset_terminal_page();

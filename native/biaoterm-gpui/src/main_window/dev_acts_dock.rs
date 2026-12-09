@@ -529,7 +529,8 @@ pub(super) fn run_dock(
                 "hosts" => this.show_sidebar_hosts(cx),
                 "files" => this.show_sidebar_files(window, cx),
                 "commands" => this.show_sidebar_commands(cx),
-                _ => return fail("sidebar_page:hosts|files|commands"),
+                "history" => this.show_sidebar_history(cx),
+                _ => return fail("sidebar_page:hosts|files|commands|history"),
             }
             return Ok(Outcome::Done);
         }
@@ -1127,6 +1128,7 @@ pub(super) fn run_dock(
                     super::sidebar_files::SidePage::Hosts => "hosts",
                     super::sidebar_files::SidePage::Files => "files",
                     super::sidebar_files::SidePage::Commands => "commands",
+                    super::sidebar_files::SidePage::History => "history",
                 }
                 .to_owned(),
                 "files_live" => flag(this.sidebar_files_live(cx)),

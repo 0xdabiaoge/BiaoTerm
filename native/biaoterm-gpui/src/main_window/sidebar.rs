@@ -418,13 +418,15 @@ impl MainWindow {
             })
         });
 
-        // 终端页：主机/文件/命令（XT 左栏）；点「文件」时若仍是右侧停靠会切到侧边栏。
+        // 终端页：主机/文件/命令/历史（XT 左栏）。点「文件」只临时把文件画在左侧，不写停靠设置。
         let side_switch = (self.sidebar_mode(cx) || self.nav.view == MainView::Terminal)
             .then(|| self.render_sidebar_switch(tokens, cx));
         let files_page =
             side_switch.is_some() && self.docks.side_page == super::sidebar_files::SidePage::Files;
         let commands_page = side_switch.is_some()
             && self.docks.side_page == super::sidebar_files::SidePage::Commands;
+        let history_page = side_switch.is_some()
+            && self.docks.side_page == super::sidebar_files::SidePage::History;
         // 抬头：左侧放「主机」分组标题（左侧边栏模式下是两段切换），右侧是新建主机 / 新建分组图标，
         // 灰度与柔方角样式同标题栏一致，上下两排视觉重量统一。
         let top_hover = tokens.hover;
@@ -451,8 +453,8 @@ impl MainWindow {
                     .into_any_element(),
             })
             // 文件页上不放「新建主机 / 新建分组」（它们属于主机页），但留出同样宽的空位，切换页时两段切换的宽度不跳。
-            .when(files_page || commands_page, |top| top.child(div().flex_none().w(px(88.0))))
-            .when(!files_page && !commands_page, |top| {
+            .when(files_page || commands_page || history_page, |top| top.child(div().flex_none().w(px(88.0))))
+            .when(!files_page && !commands_page && !history_page, |top| {
                 top.child(h_flex().flex_none().gap_1().items_center().children(
                     HEADER_ACTIONS.iter().map(|action| {
                         let entity = entity.clone();
@@ -590,6 +592,7 @@ impl MainWindow {
         // 「文件」页 / 「命令」页：整块内容换成对应视图；底部按钮照旧。
         let files_body = files_page.then(|| self.render_sidebar_files(tokens, cx));
         let commands_body = commands_page.then(|| self.render_sidebar_commands(tokens, cx));
+        let history_body = history_page.then(|| self.render_sidebar_history(tokens, _window, cx));
 
         v_flex()
             .id("host-tree")
@@ -651,6 +654,7 @@ impl MainWindow {
             })
             .children(files_body)
             .children(commands_body)
+            .children(history_body)
             .child(self.render_sidebar_footer(tokens, cx))
             .child(resize)
     }

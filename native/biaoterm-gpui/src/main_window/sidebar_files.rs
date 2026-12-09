@@ -31,6 +31,8 @@ pub enum SidePage {
     Files,
     /// 终端会话左侧的「命令管理」（快捷命令树）；不替代右侧管理面板。
     Commands,
+    /// 终端会话左侧的「历史」（复用右侧命令历史面板的数据与行操作）。
+    History,
 }
 
 /// 本文件的界面文案。主机名、协议名来自用户数据，不进这张表。
@@ -39,6 +41,7 @@ pub(super) enum SidebarFilesMsg {
     TabHosts,
     TabFiles,
     TabCommands,
+    TabHistory,
     NoSession,
     CommandsEmpty,
     CommandsTitle,
@@ -51,6 +54,7 @@ impl Msg for SidebarFilesMsg {
             Self::TabHosts => "主机",
             Self::TabFiles => "文件",
             Self::TabCommands => "命令",
+            Self::TabHistory => "历史",
             Self::NoSession => "没有可用的 SSH 终端。切到一个 SSH 终端标签后，这里会显示它的文件。",
             Self::CommandsEmpty => "还没有快捷命令。点下方「管理命令」添加；这里按分组列出，单击发送到当前终端。",
             Self::CommandsTitle => "命令管理",
@@ -63,6 +67,7 @@ impl Msg for SidebarFilesMsg {
             Self::TabHosts => "Hosts",
             Self::TabFiles => "Files",
             Self::TabCommands => "Commands",
+            Self::TabHistory => "History",
             Self::NoSession => {
                 "No SSH terminal to show. Switch to an SSH terminal tab and its files will appear here."
             }
@@ -156,9 +161,9 @@ impl MainWindow {
         self.workspace.read(cx).settings().sftp_dock_side
     }
 
-    /// 左侧模式（侧边栏有「主机 / 文件」切换）。
+    /// 文件视图现在画在左侧边栏：设置选了左侧，或本次会话从「文件」页签临时切过来（不写设置）。
     pub(super) fn sidebar_mode(&self, cx: &::gpui::App) -> bool {
-        self.dock_side(cx) == SftpDockSide::Sidebar
+        self.dock_side(cx) == SftpDockSide::Sidebar || self.docks.left_files_session
     }
 
     /// 「文件」页现在摆在用户眼前：左侧模式、停在「文件」页、侧边栏展开着、这一页有侧边栏。
@@ -204,11 +209,9 @@ impl MainWindow {
         window: &mut ::gpui::Window,
         cx: &mut Context<Self>,
     ) {
-        // 文件页签在左侧：若设置还是右侧停靠，先切到侧边栏停靠（XT 左栏文件）。
-        if !self.sidebar_mode(cx) {
-            self.workspace.update(cx, |ws, cx| {
-                ws.set_sftp_dock_side(crate::settings::SftpDockSide::Sidebar, cx)
-            });
+        // 设置仍是右侧停靠时，只在本次会话把文件页画到左侧，不改保存的停靠位置。
+        if self.dock_side(cx) != SftpDockSide::Sidebar {
+            self.docks.left_files_session = true;
         }
         if self.tree.collapsed {
             self.tree.collapsed = false;
@@ -227,10 +230,11 @@ impl MainWindow {
 
     /// 切回「主机」页。
     pub(super) fn show_sidebar_hosts(&mut self, cx: &mut Context<Self>) {
+        self.docks.left_files_session = false;
         if self.docks.side_page != SidePage::Hosts {
             self.docks.side_page = SidePage::Hosts;
-            cx.notify();
         }
+        cx.notify();
     }
 
     /// 左侧模式下的入口（见 [`entry_plan`]）。返回 `false` 表示这一页没有侧边栏（设置页），由调用方提示。
@@ -260,6 +264,8 @@ impl MainWindow {
         if before == now {
             return;
         }
+        // 用户在设置里改了停靠位置：丢掉本次会话的左侧文件预览，按新设置来。
+        self.docks.left_files_session = false;
         let active = self.workspace.read(cx).active_tab_id();
         let plan = side_switch(
             before,
@@ -292,7 +298,7 @@ impl MainWindow {
     ) -> ::gpui::AnyElement {
         let entity = cx.entity();
         let page = self.docks.side_page;
-        // XT：文件与命令管理并排。右侧停靠设置下也露出「文件」页签，点进去切到左侧文件停靠。
+        // XT：文件与命令管理并排。右侧停靠设置下也露出「文件」页签；点它只临时在左侧显示，不改设置。
         let with_files = self.sidebar_mode(cx) || self.nav.view == MainView::Terminal;
         let mut tabs = vec![(
             t(SidebarFilesMsg::TabHosts).to_owned(),
@@ -311,6 +317,13 @@ impl MainWindow {
             page == SidePage::Commands,
             None,
         ));
+        if self.nav.view == MainView::Terminal {
+            tabs.push((
+                t(SidebarFilesMsg::TabHistory).to_owned(),
+                page == SidePage::History,
+                None,
+            ));
+        }
         segmented_bar(
             "sidebar-page",
             tabs,
@@ -319,10 +332,13 @@ impl MainWindow {
                 entity.update(cx, |this, cx| {
                     let with_files = this.sidebar_mode(cx)
                         || this.nav.view == MainView::Terminal;
+                    let on_terminal = this.nav.view == MainView::Terminal;
                     match (with_files, index) {
                         (_, 0) => this.show_sidebar_hosts(cx),
                         (true, 1) => this.show_sidebar_files(window, cx),
                         (true, 2) | (false, 1) => this.show_sidebar_commands(cx),
+                        (true, 3) if on_terminal => this.show_sidebar_history(cx),
+                        (false, 2) if on_terminal => this.show_sidebar_history(cx),
                         _ => {}
                     }
                 });
@@ -337,10 +353,61 @@ impl MainWindow {
             self.tree.collapsed = false;
             self.save_layout();
         }
+        self.docks.left_files_session = false;
         if self.docks.side_page != SidePage::Commands {
             self.docks.side_page = SidePage::Commands;
         }
         cx.notify();
+    }
+
+    /// 切到左侧「历史」页。不改停靠设置；离开左侧文件预览。
+    pub(super) fn show_sidebar_history(&mut self, cx: &mut Context<Self>) {
+        if self.tree.collapsed {
+            self.tree.collapsed = false;
+            self.save_layout();
+        }
+        self.docks.left_files_session = false;
+        if self.docks.side_page != SidePage::History {
+            self.docks.side_page = SidePage::History;
+        }
+        cx.notify();
+    }
+
+    /// 左侧「历史」页：复用右侧命令历史面板的内容（数据、搜索、点一行填回终端）。
+    pub(super) fn render_sidebar_history(
+        &mut self,
+        tokens: &Tokens,
+        window: &mut ::gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> ::gpui::AnyElement {
+        let content = self.history_panel_content(tokens, window, cx);
+        v_flex()
+            .id("sidebar-history")
+            .flex_1()
+            .min_h_0()
+            .p_2()
+            .gap_2()
+            .child(
+                div()
+                    .typo(Role::NavGroup, tokens)
+                    .font_weight(::gpui::FontWeight::MEDIUM)
+                    .child(content.title),
+            )
+            .children(content.subtitle.map(|sub| {
+                div()
+                    .text_xs()
+                    .text_color(tokens.text_muted)
+                    .child(sub)
+            }))
+            .child(
+                div()
+                    .id("sidebar-history-body")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(content.body),
+            )
+            .into_any_element()
     }
 
     /// 左侧「命令」页：分组 + 快捷命令列表，单击发送（不替代右侧「管理快捷命令」面板）。

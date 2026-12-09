@@ -307,6 +307,8 @@ pub struct DockState {
     pub(super) side_page: SidePage,
     /// 上一个节拍看到的「停靠位置」设置：和现在的比，变了就做切换收尾（`None` = 还没看过，启动时不触发）。
     pub(super) dock_side_seen: Option<SftpDockSide>,
+    /// 本次运行里从左侧「文件」页签临时把文件视图画在侧边栏。不写设置，离开文件页就清掉。
+    pub(super) left_files_session: bool,
 }
 
 impl Default for DockState {
@@ -337,6 +339,7 @@ impl Default for DockState {
             follow_last: None,
             side_page: SidePage::Hosts,
             dock_side_seen: None,
+            left_files_session: false,
         }
     }
 }
