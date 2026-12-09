@@ -641,6 +641,11 @@ pub(crate) fn subscribe_host(host_id: i64) {
     hub().subscribe(host_id);
 }
 
+/// 立刻补采一次（概览「刷新」）；只对已在跑轮询的主机有效。
+pub(crate) fn refresh_host(host_id: i64) {
+    hub().refresh(host_id);
+}
+
 /// 退订；最后一个订阅者走了 hub 才停轮询器。
 pub(crate) fn unsubscribe_host(host_id: i64) {
     hub().unsubscribe(host_id);

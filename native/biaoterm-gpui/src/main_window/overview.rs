@@ -57,6 +57,7 @@ enum OverviewMsg {
     ServerOverview,
     StatusFailedPrefix,
     StatusWaiting,
+    RefreshNow,
 }
 
 impl Msg for OverviewMsg {
@@ -92,6 +93,7 @@ impl Msg for OverviewMsg {
             Self::ServerOverview => "服务器概览",
             Self::StatusFailedPrefix => "状态采集失败：",
             Self::StatusWaiting => "状态采集等待中…",
+            Self::RefreshNow => "刷新监控",
         }
     }
 
@@ -127,6 +129,7 @@ impl Msg for OverviewMsg {
             Self::ServerOverview => "Server Overview",
             Self::StatusFailedPrefix => "Failed to collect status: ",
             Self::StatusWaiting => "Waiting for status collection…",
+            Self::RefreshNow => "Refresh monitor",
         }
     }
 }
@@ -1104,6 +1107,32 @@ impl MainWindow {
             .and_then(|status| status.summary.clone());
         let error = self.status.as_ref().and_then(|status| status.error.clone());
 
+        let refresh = {
+            let entity = entity.clone();
+            div()
+                .id("overview-refresh")
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(24.0))
+                .rounded_full()
+                .cursor_pointer()
+                .text_color(tokens.text_muted)
+                .hover({
+                    let hover = tokens.hover;
+                    move |style| style.bg(hover)
+                })
+                .tooltip(|window, cx| Tooltip::new(t(OverviewMsg::RefreshNow)).build(window, cx))
+                .child(Icon::new(Ico::RotateCcw).size_4())
+                .on_click(move |_, _window, cx| {
+                    entity.update(cx, |this, cx| {
+                        if let Some(host_id) = this.status_host {
+                            crate::status::refresh_host(host_id);
+                        }
+                        cx.notify();
+                    });
+                })
+        };
         let close = {
             let entity = entity.clone();
             div()
@@ -1146,6 +1175,7 @@ impl MainWindow {
                     .font_weight(FontWeight::MEDIUM)
                     .child(::gpui::SharedString::from(title)),
             )
+            .child(refresh)
             .child(close);
 
         let body: AnyElement = match &summary {
