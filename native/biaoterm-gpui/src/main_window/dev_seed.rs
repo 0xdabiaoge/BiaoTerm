@@ -212,6 +212,10 @@ fn seed_test_host(db: &Database, name: &str) -> Result<(), String> {
     let mut draft = host_draft(name, &address, port, &user, None);
     draft.auth_method = AuthMethod::Key;
     draft.identity_id = Some(identity.id);
+    // 本机回环不要走系统代理，否则连不上本机 dropbear / sshd。
+    if address == "127.0.0.1" || address == "localhost" || address == "::1" {
+        draft.proxy_mode = ProxyMode::None;
+    }
     // 直连不通时可以经本机的 SOCKS5 转发（测试服务器有些网络要这样）。
     if let Some(raw) = env("BIATERM_TEST_SOCKS5")
         && let Some((proxy_host, proxy_port)) = raw.rsplit_once(':')

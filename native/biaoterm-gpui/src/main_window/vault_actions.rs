@@ -219,6 +219,8 @@ impl MainWindow {
 
     /// 主机页「刷新」：立刻再探一轮列表延迟。
     pub(crate) fn refresh_host_latency(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        // 先按当前主机库重算探测目标，再踢一轮；否则刚 seed 的主机还没进 targets。
+        crate::host_list_latency::sync_vault_visible(self.store.hosts(), true);
         crate::host_list_latency::request_refresh();
         cx.notify();
     }

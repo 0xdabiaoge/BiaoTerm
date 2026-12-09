@@ -492,7 +492,7 @@ fn cores_section(cores: &[Option<u8>], tokens: &Tokens) -> AnyElement {
 
 fn mounts_section(summary: &StatusSummary, tokens: &Tokens) -> AnyElement {
     v_flex()
-        .gap_2p5()
+        .gap_2()
         .children(
             summary
                 .stats

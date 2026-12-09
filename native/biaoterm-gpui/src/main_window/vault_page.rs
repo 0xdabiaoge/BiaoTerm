@@ -1117,7 +1117,7 @@ impl MainWindow {
             .id(("host-row", id as usize))
             .relative()
             .w_full()
-            .gap_3()
+            .gap_2()
             .items_center()
             .px_4()
             .py(px(if compact { 5.0 } else { 8.0 }))
@@ -1148,8 +1148,9 @@ impl MainWindow {
             }))
             .children(self.insert_line(id, false, tokens))
             .child(self.favorite_star(id, cx))
-            .child(
-                match self
+            .child({
+                // 系统图标独占一列，避免延迟文字画到图标上。
+                let icon = match self
                     .store
                     .os_icon_of(host)
                     .and_then(|os| os_icons::badge(os, OsIconSize::Row))
@@ -1164,8 +1165,17 @@ impl MainWindow {
                             tokens.text_muted
                         })
                         .into_any_element(),
-                },
-            )
+                };
+                div()
+                    .w(px(20.0))
+                    .h(px(20.0))
+                    .flex_none()
+                    .overflow_hidden()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon)
+            })
             .when(show_latency, |d| {
                 d.child({
                     let (label, color) = match &latency_cell {
@@ -1179,10 +1189,15 @@ impl MainWindow {
                         }
                         None => (SharedString::from("—"), None),
                     };
+                    // 「超时」两字需要比 64 更稳的槽；overflow_hidden 防止盖住左右列。
                     let mut cell = div()
-                        .w(px(64.0))
+                        .id(("host-latency", id as usize))
+                        .w(px(52.0))
                         .flex_none()
-                        .truncate()
+                        .overflow_hidden()
+                        .flex()
+                        .items_center()
+                        .justify_end()
                         .typo(Role::Caption, tokens)
                         .font_family(crate::fonts::mono_text_family())
                         .child(label);
@@ -1197,7 +1212,7 @@ impl MainWindow {
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(96.0))
                     .truncate()
                     .typo(Role::ItemName, tokens)
                     .child(SharedString::from(host.name.clone())),
@@ -1212,7 +1227,7 @@ impl MainWindow {
                 // 去敏时固定列宽且不 truncate，否则 `ops@***.***.***.***:22` 会被裁成 `ops…`。
                 let mut col = v_flex().min_w_0();
                 col = if mask_on {
-                    col.w(px(220.0)).flex_none()
+                    col.w(px(200.0)).flex_none()
                 } else {
                     col.flex_1()
                 };
