@@ -234,6 +234,12 @@ use side_panel::PanelState;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GroupSel {
     All,
+    /// 侧栏「收藏」：本机星标主机。
+    Favorites,
+    /// 侧栏「最近」：最近打开过的主机。
+    Recent,
+    /// 侧栏「常用」：近 10 天打开过的主机。
+    Frequent,
     Ungrouped,
     Group(i64),
 }
@@ -1459,7 +1465,9 @@ impl MainWindow {
         match sel {
             GroupSel::Group(id) => self.toggle_group(host_tree::group_key(Some(id)), cx),
             GroupSel::Ungrouped => self.toggle_group(UNGROUPED_KEY.to_owned(), cx),
-            GroupSel::All => cx.notify(),
+            GroupSel::All | GroupSel::Favorites | GroupSel::Recent | GroupSel::Frequent => {
+                cx.notify()
+            }
         }
     }
 

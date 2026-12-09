@@ -136,6 +136,9 @@ pub const SETTINGS_SYNC_CLASS: &[(&str, SyncMode)] = &[
     ("layout.vault_tree_guides", SyncMode::LocalOnly),
     // 主机页卡片按最近打开排：每台电脑用的不一样
     ("layout.recent_hosts", SyncMode::LocalOnly),
+    ("layout.favorite_hosts", SyncMode::LocalOnly),
+    ("layout.host_last_open", SyncMode::LocalOnly),
+    ("layout.vault_mask_data", SyncMode::LocalOnly),
     ("layout.overview_width", SyncMode::LocalOnly),
     // 同步引擎自己的本机状态
     ("sync_device_id", SyncMode::LocalOnly),

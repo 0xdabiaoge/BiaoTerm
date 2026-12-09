@@ -279,6 +279,114 @@ pub fn record_recent(raw: &str, host_id: i64) -> String {
     ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
 }
 
+/// 最多记几台收藏主机。
+pub const FAVORITE_HOSTS_MAX: usize = 200;
+
+/// 「常用」窗口：近多少秒内打开过算常用（10 天）。
+pub const FREQUENT_WINDOW_SECS: i64 = 10 * 24 * 60 * 60;
+
+/// `layout.favorite_hosts` → 主机 id 列表（星标先后，先的在前）。
+pub fn parse_favorites(raw: &str) -> Vec<i64> {
+    parse_recent(raw)
+}
+
+/// 切换收藏：已在列表里就去掉，否则加到最前。
+pub fn toggle_favorite(raw: &str, host_id: i64) -> String {
+    let current = parse_favorites(raw);
+    let mut ids: Vec<i64> = current
+        .iter()
+        .copied()
+        .filter(|id| *id != host_id)
+        .collect();
+    if !current.contains(&host_id) {
+        ids.insert(0, host_id);
+        ids.truncate(FAVORITE_HOSTS_MAX);
+    }
+    ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
+}
+
+/// `layout.host_last_open` → `(id, unix_secs)`，最近的在前。
+pub fn parse_last_open(raw: &str) -> Vec<(i64, i64)> {
+    let mut out = Vec::new();
+    for part in raw.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let Some((id_s, ts_s)) = part.split_once(':') else {
+            continue;
+        };
+        let Ok(id) = id_s.trim().parse::<i64>() else {
+            continue;
+        };
+        let Ok(ts) = ts_s.trim().parse::<i64>() else {
+            continue;
+        };
+        if id > 0 && ts > 0 {
+            out.push((id, ts));
+        }
+    }
+    out
+}
+
+/// 打开了一台主机：更新 last_open（同 id 挪到最前并刷新时间）。
+pub fn record_last_open(raw: &str, host_id: i64, now_secs: i64) -> String {
+    let mut entries: Vec<(i64, i64)> = parse_last_open(raw)
+        .into_iter()
+        .filter(|(id, _)| *id != host_id)
+        .collect();
+    entries.insert(0, (host_id, now_secs));
+    entries.truncate(RECENT_HOSTS_MAX);
+    entries
+        .iter()
+        .map(|(id, ts)| format!("{id}:{ts}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// 近 10 天打开过的主机 id（按最近打开排序）。
+pub fn frequent_ids(last_open: &[(i64, i64)], now_secs: i64) -> Vec<i64> {
+    let floor = now_secs.saturating_sub(FREQUENT_WINDOW_SECS);
+    last_open
+        .iter()
+        .filter(|(_, ts)| *ts >= floor)
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+/// 主机列表去敏：遮住地址里的数字/主机名片段，不改库存数据。
+/// IPv4 → `***.***.***.***`（保留端口形态由调用方拼）；其它 → 用 `*` 按长度遮盖。
+pub fn mask_host_address(address: &str) -> String {
+    let address = address.trim();
+    if address.is_empty() {
+        return String::new();
+    }
+    // 粗判 IPv4：四段数字。
+    let parts: Vec<&str> = address.split('.').collect();
+    if parts.len() == 4
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return "***.***.***.***".to_owned();
+    }
+    // IPv6 或主机名：保留首尾各一个可见字符（太短则全遮）。
+    let chars: Vec<char> = address.chars().collect();
+    if chars.len() <= 2 {
+        return "*".repeat(chars.len().max(1));
+    }
+    let mut out = String::with_capacity(chars.len());
+    let Some(last) = chars.last().copied() else {
+        return "*".to_owned();
+    };
+    out.push(chars[0]);
+    for _ in 1..chars.len().saturating_sub(1) {
+        out.push('*');
+    }
+    out.push(last);
+    out
+}
+
 fn sort_by_recent<'a>(mut hosts: Vec<&'a Host>, recent: &[i64]) -> Vec<&'a Host> {
     let rank: HashMap<i64, usize> = recent.iter().enumerate().map(|(i, id)| (*id, i)).collect();
     hosts.sort_by(|a, b| match (rank.get(&a.id), rank.get(&b.id)) {
@@ -315,6 +423,12 @@ pub struct PageOptions<'a> {
     pub selected: GroupSel,
     pub mode: SortMode,
     pub recent: &'a [i64],
+    /// 收藏主机 id（星标先后）。
+    pub favorites: &'a [i64],
+    /// 最近打开时间 `(id, unix_secs)`，最近的在前；「常用」筛选用。
+    pub last_open: &'a [(i64, i64)],
+    /// 当前 unix 秒；「常用」窗口用。测试可固定。
+    pub now_secs: i64,
     /// 「未分组」改过名（平铺）：树里没有那一行，停在它上面的当成「全部主机」。
     pub flat: bool,
 }
@@ -337,11 +451,35 @@ pub fn page_hosts<'a>(
         GroupSel::Group(id) => Some(group_with_descendants(groups, id)),
         _ => None,
     };
+    let favorite_set: HashSet<i64> = opts.favorites.iter().copied().collect();
+    let recent_set: HashSet<i64> = opts.recent.iter().copied().collect();
+    let frequent = frequent_ids(opts.last_open, opts.now_secs);
+    let frequent_set: HashSet<i64> = frequent.iter().copied().collect();
     let matched: Vec<&Host> = hosts
         .iter()
         .filter(|host| {
-            if selected == GroupSel::Ungrouped && host.group_id.is_some() {
-                return false;
+            match selected {
+                GroupSel::Favorites => {
+                    if !favorite_set.contains(&host.id) {
+                        return false;
+                    }
+                }
+                GroupSel::Recent => {
+                    if !recent_set.contains(&host.id) {
+                        return false;
+                    }
+                }
+                GroupSel::Frequent => {
+                    if !frequent_set.contains(&host.id) {
+                        return false;
+                    }
+                }
+                GroupSel::Ungrouped => {
+                    if host.group_id.is_some() {
+                        return false;
+                    }
+                }
+                GroupSel::Group(_) | GroupSel::All => {}
             }
             if let Some(scope) = &scope
                 && !host.group_id.is_some_and(|id| scope.contains(&id))
@@ -351,6 +489,19 @@ pub fn page_hosts<'a>(
             host_matches(host, opts.query)
         })
         .collect();
+    // 收藏 / 最近 / 常用：默认按各自列表顺序（覆盖手动树序）。
+    match selected {
+        GroupSel::Favorites => {
+            return sort_by_recent(matched, opts.favorites);
+        }
+        GroupSel::Recent => {
+            return sort_by_recent(matched, opts.recent);
+        }
+        GroupSel::Frequent => {
+            return sort_by_recent(matched, &frequent);
+        }
+        _ => {}
+    }
     match opts.mode {
         SortMode::Recent => return sort_by_recent(matched, opts.recent),
         SortMode::Name => {
@@ -895,6 +1046,9 @@ mod tests {
             selected,
             mode,
             recent,
+            favorites: &[],
+            last_open: &[],
+            now_secs: 0,
             flat: false,
         }
     }
@@ -1040,6 +1194,87 @@ mod tests {
         let recorded = parse_recent(&record_recent(&long, 99));
         assert_eq!(recorded.len(), RECENT_HOSTS_MAX);
         assert_eq!(recorded[0], 99);
+    }
+
+    #[test]
+    fn mask_host_address_hides_ipv4_and_keeps_shape_for_names() {
+        assert_eq!(mask_host_address("127.0.0.1"), "***.***.***.***");
+        assert_eq!(mask_host_address("web-1.example"), "w***********e");
+        assert_eq!(mask_host_address("ab"), "**");
+    }
+
+    #[test]
+    fn favorite_toggle_adds_and_removes_and_frequent_uses_ten_day_window() {
+        assert_eq!(toggle_favorite("", 3), "3");
+        assert_eq!(toggle_favorite("3,1", 3), "1");
+        assert_eq!(toggle_favorite("1", 3), "3,1");
+        assert_eq!(parse_last_open("3:100,1:50,x,2"), vec![(3, 100), (1, 50)]);
+        assert_eq!(record_last_open("1:10", 2, 99), "2:99,1:10");
+        let now = 1_000_000;
+        let last = vec![
+            (1, now - 100),
+            (2, now - FREQUENT_WINDOW_SECS - 1),
+            (3, now - FREQUENT_WINDOW_SECS + 5),
+        ];
+        assert_eq!(frequent_ids(&last, now), vec![1, 3]);
+    }
+
+    #[test]
+    fn favorites_recent_frequent_filters_scope_the_page() {
+        let (groups, hosts) = sample();
+        let favorites = [3_i64, 4];
+        let recent = [4_i64, 1];
+        let now = 1_000_000_i64;
+        let last_open = [
+            (4_i64, now - 10),
+            (1, now - 20),
+            (2, now - FREQUENT_WINDOW_SECS - 5),
+        ];
+        let fav = page_hosts(
+            &groups,
+            &hosts,
+            &PageOptions {
+                query: "",
+                selected: GroupSel::Favorites,
+                mode: SortMode::Manual,
+                recent: &recent,
+                favorites: &favorites,
+                last_open: &last_open,
+                now_secs: now,
+                flat: false,
+            },
+        );
+        assert_eq!(ids(&fav), vec![3, 4]);
+        let recent_page = page_hosts(
+            &groups,
+            &hosts,
+            &PageOptions {
+                query: "",
+                selected: GroupSel::Recent,
+                mode: SortMode::Manual,
+                recent: &recent,
+                favorites: &favorites,
+                last_open: &last_open,
+                now_secs: now,
+                flat: false,
+            },
+        );
+        assert_eq!(ids(&recent_page), vec![4, 1]);
+        let freq = page_hosts(
+            &groups,
+            &hosts,
+            &PageOptions {
+                query: "",
+                selected: GroupSel::Frequent,
+                mode: SortMode::Manual,
+                recent: &recent,
+                favorites: &favorites,
+                last_open: &last_open,
+                now_secs: now,
+                flat: false,
+            },
+        );
+        assert_eq!(ids(&freq), vec![4, 1]);
     }
 
     #[test]

@@ -815,6 +815,9 @@ fn run_inner(
                     selected: this.tree.selected_group,
                     mode: layout.sort_mode,
                     recent: &layout.recent,
+                    favorites: &layout.favorites,
+                    last_open: &layout.last_open,
+                    now_secs: 0,
                     flat: this.store.flat(),
                 },
             );

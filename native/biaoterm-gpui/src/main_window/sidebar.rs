@@ -92,6 +92,10 @@ pub(super) enum SidebarMsg {
     CollapsePanel,
     /// 树顶部的「全部主机」。
     AllHosts,
+    /// 侧栏快捷筛选。
+    Favorites,
+    Recent,
+    Frequent,
     /// 属性面板密码行：隐藏明文。
     HidePassword,
     /// 属性面板密码行：显示明文。
@@ -125,6 +129,9 @@ impl Msg for SidebarMsg {
             Self::Properties => "属性",
             Self::CollapsePanel => "收起",
             Self::AllHosts => "全部主机",
+            Self::Favorites => "收藏",
+            Self::Recent => "最近",
+            Self::Frequent => "常用",
             Self::HidePassword => "隐藏密码",
             Self::ShowPassword => "显示密码",
             Self::Copy => "复制",
@@ -154,6 +161,9 @@ impl Msg for SidebarMsg {
             Self::Properties => "Properties",
             Self::CollapsePanel => "Collapse",
             Self::AllHosts => "All Hosts",
+            Self::Favorites => "Favorites",
+            Self::Recent => "Recent",
+            Self::Frequent => "Frequent",
             Self::HidePassword => "Hide Password",
             Self::ShowPassword => "Show Password",
             Self::Copy => "Copy",
@@ -360,12 +370,32 @@ impl MainWindow {
             &query,
             self.store.flat(),
         );
-        let rows = host_tree::visible_rows(
+        let layout = self.store.layout();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let frequent = super::page_logic::frequent_ids(&layout.last_open, now);
+        let host_ids: std::collections::HashSet<i64> =
+            self.store.hosts().iter().map(|h| h.id).collect();
+        let fav_count = layout
+            .favorites
+            .iter()
+            .filter(|id| host_ids.contains(id))
+            .count();
+        let recent_count = layout
+            .recent
+            .iter()
+            .filter(|id| host_ids.contains(id))
+            .count();
+        let frequent_count = frequent.iter().filter(|id| host_ids.contains(id)).count();
+        let rows = host_tree::visible_rows_with_quick(
             self.store.groups(),
             self.store.hosts(),
             filter.as_ref(),
             &self.tree.expanded,
             self.store.flat(),
+            [fav_count, recent_count, frequent_count],
         );
         let searching = filter.is_some();
         let term = filter.as_ref().map(|f| f.text.clone());
@@ -990,6 +1020,24 @@ impl MainWindow {
                     .child(count_label(*count, tokens))
                     .on_click(move |_, _, cx| {
                         entity.update(cx, |this, cx| this.click_group(GroupSel::All, cx));
+                    })
+                    .into_any_element()
+            }
+            TreeRow::Favorites { count }
+            | TreeRow::Recent { count }
+            | TreeRow::Frequent { count } => {
+                let (sel, label) = match row {
+                    TreeRow::Favorites { .. } => (GroupSel::Favorites, SidebarMsg::Favorites),
+                    TreeRow::Recent { .. } => (GroupSel::Recent, SidebarMsg::Recent),
+                    _ => (GroupSel::Frequent, SidebarMsg::Frequent),
+                };
+                let active = self.tree.selected_group == sel;
+                tree_line(("tree-row", at), 0.0, active, tokens)
+                    .child(div().w(px(16.0)).flex_none())
+                    .child(div().flex_1().min_w_0().truncate().child(t(label)))
+                    .child(count_label(*count, tokens))
+                    .on_click(move |_, _, cx| {
+                        entity.update(cx, |this, cx| this.click_group(sel, cx));
                     })
                     .into_any_element()
             }
@@ -1765,6 +1813,9 @@ mod tests {
             SidebarMsg::Properties,
             SidebarMsg::CollapsePanel,
             SidebarMsg::AllHosts,
+            SidebarMsg::Favorites,
+            SidebarMsg::Recent,
+            SidebarMsg::Frequent,
             SidebarMsg::HidePassword,
             SidebarMsg::ShowPassword,
             SidebarMsg::Copy,

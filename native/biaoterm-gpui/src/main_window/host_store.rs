@@ -19,7 +19,8 @@ use biaoterm_core::store::forwards::PortForward;
 use super::bar_settings::BarSettings;
 use super::host_tree::effective_flat;
 use super::page_logic::{
-    Density, HostDrop, SortMode, ViewMode, parse_recent, record_recent, setting_json, setting_text,
+    Density, HostDrop, SortMode, ViewMode, parse_favorites, parse_last_open, parse_recent,
+    record_last_open, record_recent, setting_json, setting_text, toggle_favorite,
 };
 use crate::i18n::{Msg, t};
 
@@ -33,6 +34,9 @@ pub const SORT_MODE_KEY: &str = "layout.vault_sort_mode";
 pub const SHOW_SPECS_KEY: &str = "layout.vault_show_specs";
 pub const SHOW_LATENCY_KEY: &str = "layout.vault_show_latency";
 pub const RECENT_KEY: &str = "layout.recent_hosts";
+pub const FAVORITE_KEY: &str = "layout.favorite_hosts";
+pub const LAST_OPEN_KEY: &str = "layout.host_last_open";
+pub const MASK_DATA_KEY: &str = "layout.vault_mask_data";
 /// 主机树要不要画虚线连接线（本机设置，不同步，默认开）。
 pub const TREE_GUIDES_KEY: &str = "layout.vault_tree_guides";
 
@@ -100,6 +104,12 @@ pub struct VaultLayout {
     pub show_latency: bool,
     /// 最近打开的主机，最近的在前。
     pub recent: Vec<i64>,
+    /// 收藏主机，星标先后。
+    pub favorites: Vec<i64>,
+    /// 最近打开时间（id, unix_secs），最近的在前。
+    pub last_open: Vec<(i64, i64)>,
+    /// 主机列表去敏：遮住地址等敏感显示（不改库存数据）。
+    pub mask_data: bool,
 }
 
 impl Default for VaultLayout {
@@ -111,6 +121,9 @@ impl Default for VaultLayout {
             show_specs: true,
             show_latency: true,
             recent: Vec::new(),
+            favorites: Vec::new(),
+            last_open: Vec::new(),
+            mask_data: false,
         }
     }
 }
@@ -284,6 +297,18 @@ impl HostStore {
             recent: parse_recent(
                 &setting_text(db.setting_get(RECENT_KEY).ok().flatten().as_deref())
                     .unwrap_or_default(),
+            ),
+            favorites: parse_favorites(
+                &setting_text(db.setting_get(FAVORITE_KEY).ok().flatten().as_deref())
+                    .unwrap_or_default(),
+            ),
+            last_open: parse_last_open(
+                &setting_text(db.setting_get(LAST_OPEN_KEY).ok().flatten().as_deref())
+                    .unwrap_or_default(),
+            ),
+            mask_data: super::bar_settings::parse_bool(
+                setting_text(db.setting_get(MASK_DATA_KEY).ok().flatten().as_deref()).as_deref(),
+                false,
             ),
         };
 
@@ -474,7 +499,7 @@ impl HostStore {
         self.set_layout_text(SHOW_LATENCY_KEY, if on { "true" } else { "false" })
     }
 
-    /// 打开了一台主机：记进「最近打开」。写失败只写日志，不打断连接。
+    /// 打开了一台主机：记进「最近打开」和「上次打开时间」。写失败只写日志，不打断连接。
     pub fn record_recent(&mut self, host_id: i64) {
         let current = self
             .db
@@ -484,6 +509,38 @@ impl HostStore {
         if let Err(err) = self.set_layout_text(RECENT_KEY, &record_recent(&raw, host_id)) {
             tracing::warn!(%err, "记录最近打开的主机失败");
         }
+        let current = self
+            .db
+            .as_ref()
+            .and_then(|db| db.setting_get(LAST_OPEN_KEY).ok().flatten());
+        let raw = setting_text(current.as_deref()).unwrap_or_default();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        if let Err(err) = self.set_layout_text(LAST_OPEN_KEY, &record_last_open(&raw, host_id, now))
+        {
+            tracing::warn!(%err, "记录主机打开时间失败");
+        }
+    }
+
+    /// 这台主机现在是不是收藏。
+    pub fn is_favorite(&self, host_id: i64) -> bool {
+        self.layout.favorites.contains(&host_id)
+    }
+
+    /// 切换收藏星标。
+    pub fn toggle_favorite(&mut self, host_id: i64) -> Result<(), String> {
+        let current = self
+            .db
+            .as_ref()
+            .and_then(|db| db.setting_get(FAVORITE_KEY).ok().flatten());
+        let raw = setting_text(current.as_deref()).unwrap_or_default();
+        self.set_layout_text(FAVORITE_KEY, &toggle_favorite(&raw, host_id))
+    }
+
+    pub fn set_mask_data(&mut self, on: bool) -> Result<(), String> {
+        self.set_layout_text(MASK_DATA_KEY, if on { "true" } else { "false" })
     }
 
     /// 「未分组」建成分组之后：树里不再有「未分组」行，不分组的主机直接排在根层。

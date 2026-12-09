@@ -57,7 +57,11 @@ fn tree_depth(row: &TreeRow) -> Option<usize> {
     match row {
         TreeRow::Group { depth, .. } | TreeRow::Host { depth, .. } => Some(*depth),
         TreeRow::Ungrouped { .. } => Some(0),
-        TreeRow::All { .. } | TreeRow::Divider => None,
+        TreeRow::All { .. }
+        | TreeRow::Favorites { .. }
+        | TreeRow::Recent { .. }
+        | TreeRow::Frequent { .. }
+        | TreeRow::Divider => None,
     }
 }
 

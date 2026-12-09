@@ -282,6 +282,16 @@ pub enum TreeRow {
     All {
         count: usize,
     },
+    /// 侧栏快捷筛选：收藏 / 最近 / 常用。
+    Favorites {
+        count: usize,
+    },
+    Recent {
+        count: usize,
+    },
+    Frequent {
+        count: usize,
+    },
     Group {
         id: i64,
         name: String,
@@ -315,9 +325,26 @@ pub fn visible_rows(
     expanded: &BTreeSet<String>,
     flat: bool,
 ) -> Vec<TreeRow> {
-    let mut rows = vec![TreeRow::All {
-        count: filter.map_or(hosts.len(), |f| f.total),
-    }];
+    visible_rows_with_quick(groups, hosts, filter, expanded, flat, [0, 0, 0])
+}
+
+/// 同 [`visible_rows`]，并带上侧栏「收藏 / 最近 / 常用」计数。
+pub fn visible_rows_with_quick(
+    groups: &[Group],
+    hosts: &[Host],
+    filter: Option<&TreeFilter>,
+    expanded: &BTreeSet<String>,
+    flat: bool,
+    quick: [usize; 3],
+) -> Vec<TreeRow> {
+    let mut rows = vec![
+        TreeRow::All {
+            count: filter.map_or(hosts.len(), |f| f.total),
+        },
+        TreeRow::Favorites { count: quick[0] },
+        TreeRow::Recent { count: quick[1] },
+        TreeRow::Frequent { count: quick[2] },
+    ];
     struct Ctx<'a> {
         groups: &'a [Group],
         hosts: &'a [Host],
@@ -628,6 +655,9 @@ mod tests {
             rows,
             vec![
                 TreeRow::All { count: 4 },
+                TreeRow::Favorites { count: 0 },
+                TreeRow::Recent { count: 0 },
+                TreeRow::Frequent { count: 0 },
                 TreeRow::Group {
                     id: 3,
                     name: "dev".into(),
@@ -736,6 +766,9 @@ mod tests {
             rows,
             vec![
                 TreeRow::All { count: 1 },
+                TreeRow::Favorites { count: 0 },
+                TreeRow::Recent { count: 0 },
+                TreeRow::Frequent { count: 0 },
                 TreeRow::Group {
                     id: 1,
                     name: "prod".into(),
