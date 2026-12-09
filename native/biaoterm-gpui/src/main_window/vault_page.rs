@@ -1213,7 +1213,7 @@ impl MainWindow {
             .child(
                 div()
                     .flex_1()
-                    .min_w(px(96.0))
+                    .min_w(px(128.0))
                     .truncate()
                     .typo(Role::ItemName, tokens)
                     .child(SharedString::from(host.name.clone())),

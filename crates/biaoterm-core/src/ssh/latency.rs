@@ -30,6 +30,8 @@ pub const SSH_INTERVAL: Duration = Duration::from_secs(5);
 pub const TCP_INTERVAL: Duration = Duration::from_secs(10);
 /// 单次超时：超过就记一次"超时"。
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+/// 主机列表 TCP 探测超时：比会话探测短，避免一批不可达主机拖死整轮刷新。
+pub const LIST_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 /// 统计窗口：最近多少次。
 pub const WINDOW: usize = 12;
 /// 低于它算好（绿）。
@@ -360,6 +362,22 @@ impl TcpProbe {
         *self.resolved.lock().unwrap_or_else(|p| p.into_inner()) = Some(found);
         Some(found)
     }
+
+    /// 主机列表用的一轮：更短超时，免得不可达地址占满并发槽。
+    pub async fn run_list(&self) -> ProbeOutcome {
+        self.sample_with(LIST_PROBE_TIMEOUT).await
+    }
+
+    async fn sample_with(&self, limit: Duration) -> ProbeOutcome {
+        // 解析不出来、连不上、超时都是"这次没通"，记超时；会话断没断由窗格自己的状态管。
+        let Some(addr) = self.address().await else {
+            return ProbeOutcome::Done(Sample::Timeout);
+        };
+        match tcp_connect_rtt(addr, limit).await {
+            Ok(Some(rtt)) => ProbeOutcome::Done(Sample::Rtt(rtt)),
+            Ok(None) | Err(_) => ProbeOutcome::Done(Sample::Timeout),
+        }
+    }
 }
 
 impl Probe for TcpProbe {
@@ -368,16 +386,7 @@ impl Probe for TcpProbe {
     }
 
     fn run(&self) -> BoxFuture<'_, ProbeOutcome> {
-        Box::pin(async move {
-            // 解析不出来、连不上、超时都是"这次没通"，记超时；会话断没断由窗格自己的状态管。
-            let Some(addr) = self.address().await else {
-                return ProbeOutcome::Done(Sample::Timeout);
-            };
-            match tcp_connect_rtt(addr, PROBE_TIMEOUT).await {
-                Ok(Some(rtt)) => ProbeOutcome::Done(Sample::Rtt(rtt)),
-                Ok(None) | Err(_) => ProbeOutcome::Done(Sample::Timeout),
-            }
-        })
+        Box::pin(async move { self.sample_with(PROBE_TIMEOUT).await })
     }
 }
 

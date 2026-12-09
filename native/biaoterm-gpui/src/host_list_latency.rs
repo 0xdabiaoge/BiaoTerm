@@ -11,14 +11,14 @@ use std::time::Duration;
 use biaoterm_core::model::{Host, Protocol, ProxyMode};
 use biaoterm_core::ssh::connection::Connection;
 use biaoterm_core::ssh::latency::{
-    self, LatencyMonitor, LatencyViewer, Level, Probe, ProbeOutcome, Sample, TcpProbe,
+    self, LatencyMonitor, LatencyViewer, Level, ProbeOutcome, Sample, TcpProbe,
     format_sample,
 };
 
 /// 未连接主机的 TCP 探测间隔。
 pub const TCP_LIST_INTERVAL: Duration = Duration::from_secs(45);
 /// 同时最多几条 TCP 探测。
-pub const TCP_LIST_CONCURRENCY: usize = 4;
+pub const TCP_LIST_CONCURRENCY: usize = 8;
 
 const SETTING_KEY: &str = "hosts.list_latency_probe";
 
@@ -357,7 +357,8 @@ async fn tcp_loop() {
 }
 
 async fn probe_once(probe: &TcpProbe) -> Option<Sample> {
-    match probe.run().await {
+    // 列表探测走短超时，避免一批 192.0.2.x 假地址把 loopback 等可达主机挤到「—」。
+    match probe.run_list().await {
         ProbeOutcome::Done(sample) => Some(sample),
         ProbeOutcome::Gone => None,
     }
