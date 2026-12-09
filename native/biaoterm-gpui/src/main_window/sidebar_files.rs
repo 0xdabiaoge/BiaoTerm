@@ -2,7 +2,7 @@
 //! 文件面板不再并排在终端右边，而是放进左侧边栏的「文件」页：只有远端一栏，下面接传输列表，边看终端边用。
 //!
 //! 要点（卡里的约束）：
-//! - 右侧模式（默认）下这里的一切都不出现：侧边栏没有「主机 / 文件」切换，入口行为和以前一模一样；
+//! - 默认停靠左侧边栏：终端页有「主机 / 文件 / 命令」；若用户改回右侧停靠，点「文件」会切回左侧；
 //! - 「文件」页画的就是右侧停靠用的那个按主机建的 `SftpDemo` 实体（`DockState::sftp`），不另开一套连接、
 //!   传输和跟随状态；换停靠位置只是换了画它的地方；
 //! - 强制只显示远端一栏是视图层的覆盖（`sync_docks` 每拍给停靠实体推 `local_hidden = true`），不写
@@ -204,6 +204,12 @@ impl MainWindow {
         window: &mut ::gpui::Window,
         cx: &mut Context<Self>,
     ) {
+        // 文件页签在左侧：若设置还是右侧停靠，先切到侧边栏停靠（XT 左栏文件）。
+        if !self.sidebar_mode(cx) {
+            self.workspace.update(cx, |ws, cx| {
+                ws.set_sftp_dock_side(crate::settings::SftpDockSide::Sidebar, cx)
+            });
+        }
         if self.tree.collapsed {
             self.tree.collapsed = false;
             self.save_layout();
@@ -278,7 +284,7 @@ impl MainWindow {
         cx.notify();
     }
 
-    /// 侧边栏顶部页切换：左侧文件停靠时是「主机 / 文件 / 命令」；否则终端页是「主机 / 命令」。
+    /// 侧边栏顶部页切换：终端页始终「主机 / 文件 / 命令」（对齐 XT 左栏）；文件页在左侧展示。
     pub(super) fn render_sidebar_switch(
         &self,
         tokens: &Tokens,
@@ -286,7 +292,8 @@ impl MainWindow {
     ) -> ::gpui::AnyElement {
         let entity = cx.entity();
         let page = self.docks.side_page;
-        let with_files = self.sidebar_mode(cx);
+        // XT：文件与命令管理并排。右侧停靠设置下也露出「文件」页签，点进去切到左侧文件停靠。
+        let with_files = self.sidebar_mode(cx) || self.nav.view == MainView::Terminal;
         let mut tabs = vec![(
             t(SidebarFilesMsg::TabHosts).to_owned(),
             page == SidePage::Hosts,
@@ -310,7 +317,8 @@ impl MainWindow {
             tokens,
             move |index, window, cx| {
                 entity.update(cx, |this, cx| {
-                    let with_files = this.sidebar_mode(cx);
+                    let with_files = this.sidebar_mode(cx)
+                        || this.nav.view == MainView::Terminal;
                     match (with_files, index) {
                         (_, 0) => this.show_sidebar_hosts(cx),
                         (true, 1) => this.show_sidebar_files(window, cx),

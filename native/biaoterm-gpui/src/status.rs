@@ -881,11 +881,18 @@ async fn poll_loop<L: StatusLink>(
         if stop.load(Ordering::SeqCst) {
             break;
         }
+        // 第一次成功采样没有 CPU/网速差值：下一轮尽快再采，避免概览长时间 CPU「--」和「正在积累数据」。
+        let burst_followup = matches!(&result, Ok(status) if !status.has_previous);
         retry.record(result.is_ok());
         report(host_id, result);
         drop(busy);
         let live = with_refresh_override(timing);
-        if wait_next(&stop, &mut wakes, retry.delay(&live), live.check).await {
+        let delay = if burst_followup {
+            Duration::from_millis(200)
+        } else {
+            retry.delay(&live)
+        };
+        if wait_next(&stop, &mut wakes, delay, live.check).await {
             break;
         }
     }

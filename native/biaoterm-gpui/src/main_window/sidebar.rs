@@ -418,7 +418,7 @@ impl MainWindow {
             })
         });
 
-        // 左侧文件停靠：主机/文件/命令；终端页且右侧文件停靠：主机/命令（XT 左栏「命令管理」入口）。
+        // 终端页：主机/文件/命令（XT 左栏）；点「文件」时若仍是右侧停靠会切到侧边栏。
         let side_switch = (self.sidebar_mode(cx) || self.nav.view == MainView::Terminal)
             .then(|| self.render_sidebar_switch(tokens, cx));
         let files_page =
