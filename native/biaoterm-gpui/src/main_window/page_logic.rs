@@ -354,8 +354,43 @@ pub fn frequent_ids(last_open: &[(i64, i64)], now_secs: i64) -> Vec<i64> {
         .collect()
 }
 
+/// 去敏后的列表地址行：保留用户名与端口，只遮 `host` 字段（IPv4 → `***.***.***.***`）。
+/// 调用方应用足够的列宽，避免 `truncate` 把星号裁成 `ops…`。
+pub fn masked_host_detail(host: &Host) -> String {
+    use biaoterm_core::model::Protocol;
+    let addr = mask_host_address(&host.host);
+    match host.protocol.protocol {
+        Protocol::Serial => {
+            // 串口没有 IP；设备名也按主机名规则遮。
+            let device = host
+                .protocol
+                .serial
+                .as_ref()
+                .map(|o| o.device.as_str())
+                .unwrap_or("");
+            let baud = host
+                .protocol
+                .serial
+                .as_ref()
+                .map(|o| o.baud_rate)
+                .unwrap_or(0);
+            if device.trim().is_empty() {
+                format!("*** · {baud}")
+            } else {
+                format!("{} · {baud}", mask_host_address(device))
+            }
+        }
+        Protocol::Ssh | Protocol::Telnet if host.username.trim().is_empty() => {
+            format!("{addr}:{}", host.port)
+        }
+        Protocol::Ssh | Protocol::Telnet => {
+            format!("{}@{addr}:{}", host.username, host.port)
+        }
+    }
+}
+
 /// 主机列表去敏：遮住地址里的数字/主机名片段，不改库存数据。
-/// IPv4 → `***.***.***.***`（保留端口形态由调用方拼）；其它 → 用 `*` 按长度遮盖。
+/// IPv4 → `***.***.***.***`；其它 → 用 `*` 按长度遮盖。
 pub fn mask_host_address(address: &str) -> String {
     let address = address.trim();
     if address.is_empty() {
@@ -1201,6 +1236,14 @@ mod tests {
         assert_eq!(mask_host_address("127.0.0.1"), "***.***.***.***");
         assert_eq!(mask_host_address("web-1.example"), "w***********e");
         assert_eq!(mask_host_address("ab"), "**");
+    }
+
+    #[test]
+    fn masked_host_detail_keeps_user_and_port_shows_starred_ipv4() {
+        let mut h = host(11, None, "web-1", 0);
+        h.username = "deploy".into();
+        h.host = "192.0.2.11".into();
+        assert_eq!(masked_host_detail(&h), "deploy@***.***.***.***:22");
     }
 
     #[test]

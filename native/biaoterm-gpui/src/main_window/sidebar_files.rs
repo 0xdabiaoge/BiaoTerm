@@ -41,6 +41,8 @@ pub(super) enum SidebarFilesMsg {
     TabCommands,
     NoSession,
     CommandsEmpty,
+    CommandsTitle,
+    CommandsManage,
 }
 
 impl Msg for SidebarFilesMsg {
@@ -50,7 +52,9 @@ impl Msg for SidebarFilesMsg {
             Self::TabFiles => "文件",
             Self::TabCommands => "命令",
             Self::NoSession => "没有可用的 SSH 终端。切到一个 SSH 终端标签后，这里会显示它的文件。",
-            Self::CommandsEmpty => "还没有快捷命令。点右侧「管理」或设置页添加；这里会列出分组与命令，单击发送。",
+            Self::CommandsEmpty => "还没有快捷命令。点下方「管理命令」添加；这里按分组列出，单击发送到当前终端。",
+            Self::CommandsTitle => "命令管理",
+            Self::CommandsManage => "管理命令",
         }
     }
 
@@ -63,8 +67,10 @@ impl Msg for SidebarFilesMsg {
                 "No SSH terminal to show. Switch to an SSH terminal tab and its files will appear here."
             }
             Self::CommandsEmpty => {
-                "No quick commands yet. Add some via Manage or Settings; groups and commands appear here—click to send."
+                "No quick commands yet. Use Manage Commands below; groups appear here—click to send to the active terminal."
             }
+            Self::CommandsTitle => "Command Manager",
+            Self::CommandsManage => "Manage Commands",
         }
     }
 }
@@ -341,14 +347,39 @@ impl MainWindow {
         let refs: Vec<&super::quick_commands::QuickCommand> = commands.iter().collect();
         let sections = quick_commands::sections(&refs);
         if sections.is_empty() {
-            return div()
+            let manage_e = entity.clone();
+            return v_flex()
                 .id("sidebar-commands")
                 .flex_1()
                 .min_h_0()
                 .p_3()
-                .text_sm()
-                .text_color(tokens.text_muted)
-                .child(t(SidebarFilesMsg::CommandsEmpty))
+                .gap_2()
+                .child(
+                    div()
+                        .typo(Role::NavGroup, tokens)
+                        .font_weight(::gpui::FontWeight::MEDIUM)
+                        .child(t(SidebarFilesMsg::CommandsTitle)),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(tokens.text_muted)
+                        .child(t(SidebarFilesMsg::CommandsEmpty)),
+                )
+                .child(
+                    div()
+                        .id("sidebar-commands-manage-empty")
+                        .px_2()
+                        .py_1()
+                        .rounded(px(crate::app_theme::CARD_RADIUS - 4.0))
+                        .cursor_pointer()
+                        .text_sm()
+                        .text_color(tokens.accent)
+                        .child(t(SidebarFilesMsg::CommandsManage))
+                        .on_click(move |_, window, cx| {
+                            manage_e.update(cx, |this, cx| this.toggle_quick_panel(window, cx));
+                        }),
+                )
                 .into_any_element();
         }
         let hover = tokens.hover;
@@ -403,13 +434,49 @@ impl MainWindow {
                 );
             }
         }
-        div()
+        let manage = {
+            let entity = entity.clone();
+            div()
+                .id("sidebar-commands-manage")
+                .mx_2()
+                .mb_2()
+                .px_2()
+                .py_1()
+                .rounded(px(crate::app_theme::CARD_RADIUS - 4.0))
+                .cursor_pointer()
+                .text_sm()
+                .text_color(tokens.accent)
+                .hover(move |style| style.bg(hover))
+                .child(t(SidebarFilesMsg::CommandsManage))
+                .on_click(move |_, window, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.toggle_quick_panel(window, cx);
+                    });
+                })
+        };
+        v_flex()
             .id("sidebar-commands")
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .py_1()
-            .children(rows)
+            .child(
+                div()
+                    .px_3()
+                    .pt_2()
+                    .pb_1()
+                    .typo(Role::NavGroup, tokens)
+                    .font_weight(::gpui::FontWeight::MEDIUM)
+                    .child(t(SidebarFilesMsg::CommandsTitle)),
+            )
+            .child(
+                div()
+                    .id("sidebar-commands-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .py_1()
+                    .children(rows),
+            )
+            .child(manage)
             .into_any_element()
     }
 

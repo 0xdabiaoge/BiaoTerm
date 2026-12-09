@@ -18,7 +18,7 @@ use gpui_kit::*;
 use super::drag::{DragHost, DragItem, DropHint, Scope};
 use super::drag_scroll::ScrollArea;
 use super::page_logic::{
-    Density, OrderState, PageOptions, SortMode, ViewMode, mask_host_address, page_hosts,
+    Density, OrderState, PageOptions, SortMode, ViewMode, masked_host_detail, page_hosts,
     ungrouped_label,
 };
 use super::protocol_form;
@@ -883,16 +883,11 @@ impl MainWindow {
         let hover = tokens.subtle;
         let spec = HostMenuSpec::new(self, id, order);
         let menu_entity = entity.clone();
-        let detail: SharedString = {
-            let raw = protocol_form::host_detail(host);
-            if self.store.layout().mask_data {
-                // 去敏只遮地址段；端口 / 用户名仍可见便于辨认。
-                let addr = mask_host_address(&host.host);
-                raw.replace(&host.host, &addr)
-            } else {
-                raw
-            }
-            .into()
+        let mask_on = self.store.layout().mask_data;
+        let detail: SharedString = if mask_on {
+            masked_host_detail(host).into()
+        } else {
+            protocol_form::host_detail(host).into()
         };
         let badges = h_flex()
             .flex_1()
@@ -969,9 +964,10 @@ impl MainWindow {
                     )
                     .child(
                         div()
-                            .truncate()
+                            .when(!mask_on, |d| d.truncate())
                             .typo(Role::Caption, tokens)
                             .font_family(crate::fonts::mono_text_family())
+                            .when(mask_on, |d| d.text_color(tokens.caution))
                             .child(detail),
                     )
                     .when(show_specs && !specs_line.is_empty(), |d| {
@@ -1206,24 +1202,27 @@ impl MainWindow {
                     .typo(Role::ItemName, tokens)
                     .child(SharedString::from(host.name.clone())),
             )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
+            .child({
+                let mask_on = self.store.layout().mask_data;
+                let detail: SharedString = if mask_on {
+                    masked_host_detail(host).into()
+                } else {
+                    protocol_form::host_detail(host).into()
+                };
+                // 去敏时固定列宽且不 truncate，否则 `ops@***.***.***.***:22` 会被裁成 `ops…`。
+                let mut col = v_flex().min_w_0();
+                col = if mask_on {
+                    col.w(px(220.0)).flex_none()
+                } else {
+                    col.flex_1()
+                };
+                col.child(
                         div()
-                            .truncate()
+                            .when(!mask_on, |d| d.truncate())
                             .typo(Role::Caption, tokens)
                             .font_family(crate::fonts::mono_text_family())
-                            .child(SharedString::from({
-                                let raw = protocol_form::host_detail(host);
-                                if self.store.layout().mask_data {
-                                    let addr = mask_host_address(&host.host);
-                                    raw.replace(&host.host, &addr)
-                                } else {
-                                    raw
-                                }
-                            })),
+                            .when(mask_on, |d| d.text_color(tokens.caution))
+                            .child(detail),
                     )
                     .when(show_specs && !specs_line.is_empty(), |d| {
                         d.child(
@@ -1242,8 +1241,8 @@ impl MainWindow {
                                 .text_color(tokens.text_muted)
                                 .child(SharedString::from(note)),
                         )
-                    }),
-            )
+                    })
+            })
             .child(div().w(px(56.0)).flex_none().child(badge(
                 protocol_form::protocol_tag(host.protocol.protocol),
                 BadgeKind::Outline,
