@@ -406,7 +406,7 @@ fn section(
     v_flex()
         .gap_2()
         .px_4()
-        .py_3()
+        .py_2()
         .border_t_1()
         .border_color(tokens.border)
         .child(

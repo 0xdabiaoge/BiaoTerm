@@ -66,7 +66,8 @@ enum VaultMsg {
     More,
     AddFavorite,
     RemoveFavorite,
-    RefreshLatency,
+    RefreshLatencyTip,
+    LatencyLegend,
     MaskData,
     ShowData,
 }
@@ -106,7 +107,8 @@ impl crate::i18n::Msg for VaultMsg {
             Self::More => "更多",
             Self::AddFavorite => "加入收藏",
             Self::RemoveFavorite => "取消收藏",
-            Self::RefreshLatency => "刷新延迟",
+            Self::RefreshLatencyTip => "立即探测列表延迟（后台约每 45 秒自动探测）",
+            Self::LatencyLegend => "延迟：绿 <100ms · 黄 <300ms · 红/超时",
             Self::MaskData => "去敏",
             Self::ShowData => "恢复数据显示",
         }
@@ -148,7 +150,8 @@ impl crate::i18n::Msg for VaultMsg {
             Self::More => "More",
             Self::AddFavorite => "Add to Favorites",
             Self::RemoveFavorite => "Remove from Favorites",
-            Self::RefreshLatency => "Refresh latency",
+            Self::RefreshLatencyTip => "Probe list latency now (auto ~every 45s in background)",
+            Self::LatencyLegend => "Latency: green <100ms · yellow <300ms · red/timeout",
             Self::MaskData => "Mask data",
             Self::ShowData => "Show data",
         }
@@ -341,13 +344,22 @@ impl MainWindow {
         let refresh_button = icon_only_button(
             "vault-refresh-latency",
             Icon::new(crate::icons::Ico::RotateCcw),
-            crate::i18n::t(VaultMsg::RefreshLatency).to_owned(),
+            crate::i18n::t(VaultMsg::RefreshLatencyTip).to_owned(),
             false,
             tokens,
         )
         .on_click(act_click(&entity, |this, window, cx| {
             this.refresh_host_latency(window, cx)
         }));
+        let latency_legend = show_latency.then(|| {
+            div()
+                .id("vault-latency-legend")
+                .flex_none()
+                .px_1p5()
+                .typo(Role::Caption, tokens)
+                .text_color(tokens.text_muted)
+                .child(crate::i18n::t(VaultMsg::LatencyLegend))
+        });
         let mask_button = icon_only_button(
             "vault-mask-data",
             Icon::new(if mask_on {
@@ -435,6 +447,7 @@ impl MainWindow {
                             .border_color(tokens.border)
                             .child(refresh_button)
                             .child(mask_button)
+                            .children(latency_legend)
                             .child(columns_button),
                     ),
             );

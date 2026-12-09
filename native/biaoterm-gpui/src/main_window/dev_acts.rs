@@ -95,6 +95,8 @@ const KNOWN: &[&str] = &[
     "assert_tree_expanded",
     "tcp_expect",
     "tcp_refused",
+    "toggle_mask",
+    "refresh_latency",
 ];
 
 /// 解析脚本时只检查动作名认不认识，参数在执行时检查。
@@ -690,6 +692,8 @@ fn run_inner(
             );
         }
         "density" => this.toggle_density(window, cx),
+        "toggle_mask" => this.toggle_mask_data(window, cx),
+        "refresh_latency" => this.refresh_host_latency(window, cx),
         "sort" => this.cycle_sort_mode(window, cx),
         "search" => {
             let query = this.vault_query.clone();

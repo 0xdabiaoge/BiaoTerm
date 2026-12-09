@@ -29,6 +29,8 @@ pub enum SidePage {
     #[default]
     Hosts,
     Files,
+    /// 终端会话左侧的「命令管理」（快捷命令树）；不替代右侧管理面板。
+    Commands,
 }
 
 /// 本文件的界面文案。主机名、协议名来自用户数据，不进这张表。
@@ -36,7 +38,9 @@ pub enum SidePage {
 pub(super) enum SidebarFilesMsg {
     TabHosts,
     TabFiles,
+    TabCommands,
     NoSession,
+    CommandsEmpty,
 }
 
 impl Msg for SidebarFilesMsg {
@@ -44,7 +48,9 @@ impl Msg for SidebarFilesMsg {
         match self {
             Self::TabHosts => "主机",
             Self::TabFiles => "文件",
+            Self::TabCommands => "命令",
             Self::NoSession => "没有可用的 SSH 终端。切到一个 SSH 终端标签后，这里会显示它的文件。",
+            Self::CommandsEmpty => "还没有快捷命令。点右侧「管理」或设置页添加；这里会列出分组与命令，单击发送。",
         }
     }
 
@@ -52,8 +58,12 @@ impl Msg for SidebarFilesMsg {
         match self {
             Self::TabHosts => "Hosts",
             Self::TabFiles => "Files",
+            Self::TabCommands => "Commands",
             Self::NoSession => {
                 "No SSH terminal to show. Switch to an SSH terminal tab and its files will appear here."
+            }
+            Self::CommandsEmpty => {
+                "No quick commands yet. Add some via Manage or Settings; groups and commands appear here—click to send."
             }
         }
     }
@@ -262,7 +272,7 @@ impl MainWindow {
         cx.notify();
     }
 
-    /// 侧边栏顶部的「主机 / 文件」两段切换（只在左侧模式下画）。
+    /// 侧边栏顶部页切换：左侧文件停靠时是「主机 / 文件 / 命令」；否则终端页是「主机 / 命令」。
     pub(super) fn render_sidebar_switch(
         &self,
         tokens: &Tokens,
@@ -270,32 +280,137 @@ impl MainWindow {
     ) -> ::gpui::AnyElement {
         let entity = cx.entity();
         let page = self.docks.side_page;
+        let with_files = self.sidebar_mode(cx);
+        let mut tabs = vec![(
+            t(SidebarFilesMsg::TabHosts).to_owned(),
+            page == SidePage::Hosts,
+            None,
+        )];
+        if with_files {
+            tabs.push((
+                t(SidebarFilesMsg::TabFiles).to_owned(),
+                page == SidePage::Files,
+                None,
+            ));
+        }
+        tabs.push((
+            t(SidebarFilesMsg::TabCommands).to_owned(),
+            page == SidePage::Commands,
+            None,
+        ));
         segmented_bar(
             "sidebar-page",
-            vec![
-                (
-                    t(SidebarFilesMsg::TabHosts).to_owned(),
-                    page == SidePage::Hosts,
-                    None,
-                ),
-                (
-                    t(SidebarFilesMsg::TabFiles).to_owned(),
-                    page == SidePage::Files,
-                    None,
-                ),
-            ],
+            tabs,
             tokens,
             move |index, window, cx| {
                 entity.update(cx, |this, cx| {
-                    if index == 0 {
-                        this.show_sidebar_hosts(cx);
-                    } else {
-                        this.show_sidebar_files(window, cx);
+                    let with_files = this.sidebar_mode(cx);
+                    match (with_files, index) {
+                        (_, 0) => this.show_sidebar_hosts(cx),
+                        (true, 1) => this.show_sidebar_files(window, cx),
+                        (true, 2) | (false, 1) => this.show_sidebar_commands(cx),
+                        _ => {}
                     }
                 });
             },
         )
         .into_any_element()
+    }
+
+    /// 切到左侧「命令管理」页（快捷命令树）。
+    pub(super) fn show_sidebar_commands(&mut self, cx: &mut Context<Self>) {
+        if self.tree.collapsed {
+            self.tree.collapsed = false;
+            self.save_layout();
+        }
+        if self.docks.side_page != SidePage::Commands {
+            self.docks.side_page = SidePage::Commands;
+        }
+        cx.notify();
+    }
+
+    /// 左侧「命令」页：分组 + 快捷命令列表，单击发送（不替代右侧「管理快捷命令」面板）。
+    pub(super) fn render_sidebar_commands(
+        &mut self,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> ::gpui::AnyElement {
+        use super::quick_commands;
+        let entity = cx.entity();
+        let commands = self.bar_settings().commands.clone();
+        let refs: Vec<&super::quick_commands::QuickCommand> = commands.iter().collect();
+        let sections = quick_commands::sections(&refs);
+        if sections.is_empty() {
+            return div()
+                .id("sidebar-commands")
+                .flex_1()
+                .min_h_0()
+                .p_3()
+                .text_sm()
+                .text_color(tokens.text_muted)
+                .child(t(SidebarFilesMsg::CommandsEmpty))
+                .into_any_element();
+        }
+        let hover = tokens.hover;
+        let mut rows: Vec<::gpui::AnyElement> = Vec::new();
+        for section in sections {
+            let title = if section.group.is_empty() {
+                t(SidebarFilesMsg::TabCommands).to_owned()
+            } else {
+                section.group.clone()
+            };
+            rows.push(
+                div()
+                    .px_2()
+                    .pt_2()
+                    .pb_1()
+                    .typo(Role::NavGroup, tokens)
+                    .font_weight(::gpui::FontWeight::MEDIUM)
+                    .text_color(tokens.text_muted)
+                    .child(::gpui::SharedString::from(title))
+                    .into_any_element(),
+            );
+            for (cmd_i, command) in section.items.iter().enumerate() {
+                let id = command.id.clone();
+                let name: ::gpui::SharedString = command.name.clone().into();
+                let tip: ::gpui::SharedString = command.command.clone().into();
+                let run = entity.clone();
+                let run_id = id.clone();
+                rows.push(
+                    div()
+                        .id(("sidebar-cmd", cmd_i))
+                        .mx_1()
+                        .px_2()
+                        .py_1()
+                        .rounded(px(crate::app_theme::CARD_RADIUS - 4.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(hover))
+                        .tooltip(move |window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        })
+                        .on_click(move |_, window, cx| {
+                            run.update(cx, |this, cx| {
+                                this.run_quick_command(&run_id, false, window, cx);
+                            });
+                        })
+                        .child(
+                            div()
+                                .truncate()
+                                .text_sm()
+                                .child(name),
+                        )
+                        .into_any_element(),
+                );
+            }
+        }
+        div()
+            .id("sidebar-commands")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .py_1()
+            .children(rows)
+            .into_any_element()
     }
 
     /// 「文件」页的内容：当前终端标签那台主机的文件视图（右侧停靠用的同一个实体，强制只显示远端一栏），
@@ -510,7 +625,7 @@ mod tests {
     #[test]
     fn an_unchanged_side_does_nothing() {
         for side in [Right, Sidebar] {
-            for page in [SidePage::Hosts, SidePage::Files] {
+            for page in [SidePage::Hosts, SidePage::Files, SidePage::Commands] {
                 for open in [false, true] {
                     assert_eq!(
                         side_switch(side, side, open, page),

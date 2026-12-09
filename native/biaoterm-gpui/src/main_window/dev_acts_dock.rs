@@ -422,6 +422,7 @@ const DOCK_KNOWN: &[&str] = &[
     "ai_panel",
     "sftp_dock",
     "overview",
+    "sidebar_page",
     "ai_text",
     "ai_send",
     "ai_wait_reply",
@@ -522,6 +523,15 @@ pub(super) fn run_dock(
             if on_off(a)? != open {
                 this.toggle_sftp_dock(window, cx);
             }
+        }
+        "sidebar_page" => {
+            match a {
+                "hosts" => this.show_sidebar_hosts(cx),
+                "files" => this.show_sidebar_files(window, cx),
+                "commands" => this.show_sidebar_commands(cx),
+                _ => return fail("sidebar_page:hosts|files|commands"),
+            }
+            return Ok(Outcome::Done);
         }
         "overview" => {
             if on_off(a)? != this.overview_open(cx) {
@@ -1116,6 +1126,7 @@ pub(super) fn run_dock(
                 "page" => match this.docks.side_page {
                     super::sidebar_files::SidePage::Hosts => "hosts",
                     super::sidebar_files::SidePage::Files => "files",
+                    super::sidebar_files::SidePage::Commands => "commands",
                 }
                 .to_owned(),
                 "files_live" => flag(this.sidebar_files_live(cx)),

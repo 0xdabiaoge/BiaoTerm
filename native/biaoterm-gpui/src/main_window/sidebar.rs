@@ -28,6 +28,7 @@ use super::protocol_form;
 use super::tree_guides;
 use super::vault_menus::{GroupMenuSpec, HostMenuSpec, group_menu, host_menu, ungrouped_menu};
 use super::widgets::{act, icon_button, protocol_icon};
+use super::nav::MainView;
 use super::{GroupSel, MainWindow};
 use crate::app_theme::Tokens;
 use crate::i18n::{Msg, t};
@@ -417,12 +418,13 @@ impl MainWindow {
             })
         });
 
-        // 左侧边栏模式（V2-U46）：抬头最左边多一个「主机 / 文件」两段切换；右侧模式下没有，侧边栏和以前一模一样。
-        let side_switch = self
-            .sidebar_mode(cx)
+        // 左侧文件停靠：主机/文件/命令；终端页且右侧文件停靠：主机/命令（XT 左栏「命令管理」入口）。
+        let side_switch = (self.sidebar_mode(cx) || self.nav.view == MainView::Terminal)
             .then(|| self.render_sidebar_switch(tokens, cx));
         let files_page =
             side_switch.is_some() && self.docks.side_page == super::sidebar_files::SidePage::Files;
+        let commands_page = side_switch.is_some()
+            && self.docks.side_page == super::sidebar_files::SidePage::Commands;
         // 抬头：左侧放「主机」分组标题（左侧边栏模式下是两段切换），右侧是新建主机 / 新建分组图标，
         // 灰度与柔方角样式同标题栏一致，上下两排视觉重量统一。
         let top_hover = tokens.hover;
@@ -449,8 +451,8 @@ impl MainWindow {
                     .into_any_element(),
             })
             // 文件页上不放「新建主机 / 新建分组」（它们属于主机页），但留出同样宽的空位，切换页时两段切换的宽度不跳。
-            .when(files_page, |top| top.child(div().flex_none().w(px(88.0))))
-            .when(!files_page, |top| {
+            .when(files_page || commands_page, |top| top.child(div().flex_none().w(px(88.0))))
+            .when(!files_page && !commands_page, |top| {
                 top.child(h_flex().flex_none().gap_1().items_center().children(
                     HEADER_ACTIONS.iter().map(|action| {
                         let entity = entity.clone();
@@ -585,8 +587,9 @@ impl MainWindow {
         let info = info_target(self.prefs.host_info_panel, self.info_host)
             .and_then(|id| self.store.host(id))
             .map(|host| self.render_info_panel(host, tokens, cx));
-        // 左侧边栏模式的「文件」页：整块内容（搜索框、主机列表、属性面板）换成文件视图；底部按钮照旧。
+        // 「文件」页 / 「命令」页：整块内容换成对应视图；底部按钮照旧。
         let files_body = files_page.then(|| self.render_sidebar_files(tokens, cx));
+        let commands_body = commands_page.then(|| self.render_sidebar_commands(tokens, cx));
 
         v_flex()
             .id("host-tree")
@@ -597,7 +600,7 @@ impl MainWindow {
             .bg(tokens.surface)
             .rounded(px(crate::app_theme::PANEL_RADIUS))
             .child(top)
-            .when(!files_page, |tree| {
+            .when(!files_page && !commands_page, |tree| {
                 tree.child(
                     div().px_2().pt_2().pb_2().child(
                         Input::new(&self.tree_query)
@@ -647,6 +650,7 @@ impl MainWindow {
                 .children(info)
             })
             .children(files_body)
+            .children(commands_body)
             .child(self.render_sidebar_footer(tokens, cx))
             .child(resize)
     }
