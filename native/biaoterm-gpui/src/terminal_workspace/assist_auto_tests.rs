@@ -45,8 +45,12 @@ fn ssh_pane_with(
     (pane, remote, clock)
 }
 
+fn echo_off_line() -> Vec<u8> {
+    b" stty -echo 2>/dev/null\r".to_vec()
+}
+
 fn script_line(kind: ShellKind) -> Vec<u8> {
-    format!("{}\r", inject_line(kind)).into_bytes()
+    format!("{}; stty echo 2>/dev/null\r", inject_line(kind)).into_bytes()
 }
 
 fn outcome(pane: &Pane) -> Option<Outcome> {
@@ -83,12 +87,22 @@ fn bash_at_a_quiet_idle_prompt_sends_exactly_the_manual_script_once_and_starts_t
     clock.tick(&mut pane, 1_000);
     assert!(remote.sent().is_empty(), "还没安静够 1.5 秒");
     clock.tick(&mut pane, 1_600);
+    assert_eq!(remote.sent(), vec![echo_off_line()], "先发 stty -echo");
+    assert!(matches!(
+        pane.assist.integration(),
+        IntegrationState::SuppressingEcho {
+            kind: ShellKind::Bash,
+            ..
+        }
+    ));
+    assert_eq!(outcome(&pane), Some(Outcome::Enabled(ShellKind::Bash)));
+    clock.tick(&mut pane, 2_000);
     assert_eq!(
         remote.sent(),
-        vec![script_line(ShellKind::Bash)],
-        "恰好一行，和手动启用发的完全一样"
+        vec![echo_off_line(), script_line(ShellKind::Bash)],
+        "回显关掉后再发脚本"
     );
-    let line = String::from_utf8(remote.sent()[0].clone()).unwrap();
+    let line = String::from_utf8(remote.sent()[1].clone()).unwrap();
     assert!(
         line.starts_with(' ') && line.ends_with('\r'),
         "空格开头、一行"
@@ -100,13 +114,10 @@ fn bash_at_a_quiet_idle_prompt_sends_exactly_the_manual_script_once_and_starts_t
             ..
         }
     ));
-    assert_eq!(outcome(&pane), Some(Outcome::Enabled(ShellKind::Bash)));
-    // 之后再怎么轮询都不会再发。
-    for ms in [2_000, 4_000, 9_000] {
+    for ms in [4_000, 9_000] {
         clock.tick(&mut pane, ms);
     }
-    assert_eq!(remote.sent().len(), 1);
-    // 握手照常完成，完成之后也不会再发。
+    assert_eq!(remote.sent().len(), 2);
     remote.output(&mut pane, b"\r\n\x1b]133;A\x07$ \x1b]133;B\x07");
     assert!(matches!(
         pane.assist.integration(),
@@ -115,7 +126,7 @@ fn bash_at_a_quiet_idle_prompt_sends_exactly_the_manual_script_once_and_starts_t
         }
     ));
     clock.tick(&mut pane, 20_000);
-    assert_eq!(remote.sent().len(), 1);
+    assert_eq!(remote.sent().len(), 2);
 }
 
 #[test]
@@ -123,10 +134,15 @@ fn the_script_is_the_same_one_the_manual_path_sends() {
     let (mut manual, manual_remote) = shell_pane_for(Some(7));
     manual_remote.set_echo(false);
     manual.start_integration(ShellKind::Zsh).unwrap();
+    super::assist_tests::later(&mut manual, std::time::Duration::from_millis(400));
     let (mut auto, remote, clock) = ssh_pane(Some(LoginShell::Zsh));
     clock.tick(&mut auto, 2_000);
+    clock.tick(&mut auto, 2_400);
     assert_eq!(remote.sent(), manual_remote.sent());
-    assert_eq!(remote.sent(), vec![script_line(ShellKind::Zsh)]);
+    assert_eq!(
+        remote.sent(),
+        vec![echo_off_line(), script_line(ShellKind::Zsh)]
+    );
 }
 
 #[test]
@@ -362,29 +378,33 @@ fn an_ai_using_the_terminal_or_a_locked_app_blocks_it() {
     assert_eq!(sent_while_locked, 0);
     // 解锁后窗口还没过：继续等到条件满足再发。
     clock.tick(&mut pane, 5_000);
-    assert_eq!(remote.sent().len(), 1);
+    assert_eq!(remote.sent().len(), 1, "先 stty -echo");
+    clock.tick(&mut pane, 5_400);
+    assert_eq!(remote.sent().len(), 2, "再发脚本");
 }
 
 #[test]
 fn it_is_tried_once_per_connection_and_a_reconnect_gets_a_fresh_try() {
     let (mut pane, remote, clock) = ssh_pane(Some(LoginShell::Bash));
     clock.tick(&mut pane, 2_000);
-    assert_eq!(remote.sent().len(), 1);
-    // 握手失败（没收到标记）后也不会自动再发。
+    assert_eq!(remote.sent().len(), 1, "先 stty -echo");
+    clock.tick(&mut pane, 2_400);
+    assert_eq!(remote.sent().len(), 2, "再发脚本");
     for ms in [13_000, 20_000, 40_000] {
         clock.tick(&mut pane, ms);
     }
-    assert_eq!(remote.sent().len(), 1, "不论成败只发一次");
+    assert_eq!(remote.sent().len(), 2, "不论成败只发一轮");
 
-    // 重新连接：新的一次。
     let reconnect = Clock(Instant::now());
     pane.assist.on_connection_reset(reconnect.0);
     pane.assist.begin_auto(true, reconnect.0);
     remote.output(&mut pane, b"\r\nuser@web-1:~$ ");
     reconnect.tick(&mut pane, 2_000);
-    assert_eq!(remote.sent().len(), 2, "重连后再试一次");
+    assert_eq!(remote.sent().len(), 3, "重连后再发 stty -echo");
+    reconnect.tick(&mut pane, 2_400);
+    assert_eq!(remote.sent().len(), 4, "重连后再发脚本");
     reconnect.tick(&mut pane, 6_000);
-    assert_eq!(remote.sent().len(), 2);
+    assert_eq!(remote.sent().len(), 4);
 }
 
 #[test]
@@ -407,6 +427,7 @@ fn a_connection_that_gave_up_stays_given_up_even_if_the_screen_later_looks_ready
 fn stopping_the_integration_by_hand_means_no_automatic_enable_again_this_connection() {
     let (mut pane, remote, clock) = ssh_pane(Some(LoginShell::Zsh));
     clock.tick(&mut pane, 2_000);
+    clock.tick(&mut pane, 2_400);
     remote.output(&mut pane, b"\r\n\x1b]133;A\x07$ \x1b]133;B\x07");
     assert!(matches!(
         pane.assist.integration(),
@@ -436,8 +457,9 @@ fn enabling_by_hand_while_waiting_takes_over_and_the_automatic_one_stands_down()
     for ms in [2_000, 5_000] {
         clock.tick(&mut pane, ms);
     }
-    assert_eq!(remote.sent().len(), 1, "只有手动的那一条");
-    assert_eq!(remote.sent()[0], script_line(ShellKind::Zsh));
+    assert_eq!(remote.sent().len(), 2, "手动：stty -echo + 脚本");
+    assert_eq!(remote.sent()[0], echo_off_line());
+    assert_eq!(remote.sent()[1], script_line(ShellKind::Zsh));
     assert_eq!(outcome(&pane), None);
 }
 

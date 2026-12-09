@@ -26,6 +26,9 @@ mod suggest;
 
 pub(crate) use auto::AutoEnv;
 
+/// `stty -echo` 发出后等到远端真正关掉回显的时间。本地 dropbear 通常远小于此。
+const ECHO_OFF_SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
+
 #[cfg(test)]
 pub(crate) use suggest::SuggestRefusal;
 pub(crate) use suggest::SuggestView;
@@ -145,6 +148,11 @@ fn mark_kind(kind: ShellMarkKind) -> MarkKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IntegrationState {
     Off,
+    /// 已发出 `stty -echo`，等一小会儿再发真正的集成脚本（避免长脚本被 TTY 回显刷屏）。
+    SuppressingEcho {
+        kind: ShellKind,
+        since: Instant,
+    },
     /// 脚本已经发出去，等第一个输入起点标记（最多 [`HANDSHAKE_TIMEOUT`]）。
     Handshake {
         kind: ShellKind,
@@ -317,6 +325,23 @@ impl PaneAssist {
                 self.integration = IntegrationState::Failed { kind };
             }
         }
+    }
+
+    /// `stty -echo` 已经等够了：取出 shell 种类，调用方接着发真正的集成脚本。
+    pub(crate) fn take_inject_after_echo_off(&mut self, now: Instant) -> Option<ShellKind> {
+        match self.integration {
+            IntegrationState::SuppressingEcho { kind, since }
+                if now.saturating_duration_since(since) >= ECHO_OFF_SETTLE =>
+            {
+                Some(kind)
+            }
+            _ => None,
+        }
+    }
+
+    /// 开始「先关回显」这一步。
+    pub(crate) fn begin_echo_suppress(&mut self, kind: ShellKind, now: Instant) {
+        self.integration = IntegrationState::SuppressingEcho { kind, since: now };
     }
 
     pub(crate) fn tracker(&self) -> &InputTracker {
@@ -646,6 +671,9 @@ impl super::Pane {
 
     /// 往这个窗格发临时集成脚本。调用方（界面）已经让用户确认过"窗格停在空闲提示符"。
     /// 这里再核对自己知道的事：运行中的程序、输入行里已经有字，都不发。
+    ///
+    /// 发送分两步：先 `stty -echo`（短，回显无妨），等行规程关掉回显后再发真正的脚本，
+    /// 末尾带上 `stty echo`。否则整段长脚本会被 TTY 回显刷满终端（产品路径也会这样）。
     pub(super) fn start_integration(&mut self, kind: ShellKind) -> Result<(), IntegrationError> {
         if self.state != super::PaneState::Live || !self.is_session() {
             return Err(IntegrationError::NoSession);
@@ -658,7 +686,7 @@ impl super::Pane {
         }
         if matches!(
             self.assist.integration(),
-            IntegrationState::Handshake { .. }
+            IntegrationState::Handshake { .. } | IntegrationState::SuppressingEcho { .. }
         ) {
             return Err(IntegrationError::Handshaking);
         }
@@ -673,10 +701,27 @@ impl super::Pane {
         let now = Instant::now();
         // 用户（或自动启用自己）已经走到这一步：这次连接不会再有"等一个合适的时机自动启用"。
         self.assist.auto_stop_waiting();
+        let outcome = self.write_as(
+            b" stty -echo 2>/dev/null\r",
+            WriteOrigin::Foreign(WriteSource::IntegrationScript),
+        );
+        if !outcome.is_queued() {
+            return Err(IntegrationError::WriteFailed(outcome));
+        }
+        self.assist.begin_echo_suppress(kind, now);
+        Ok(())
+    }
+
+    /// `stty -echo` 生效后：发真正的集成脚本，并在末尾恢复回显。
+    pub(super) fn finish_integration_inject(
+        &mut self,
+        kind: ShellKind,
+    ) -> Result<(), IntegrationError> {
+        let now = Instant::now();
         // 先换集成世代再发：发送过程中回来的标记才算这次握手的。
         self.assist.begin_integration(kind, now);
         let line = format!(
-            "{}\r",
+            "{}; stty echo 2>/dev/null\r",
             biaoterm_core::terminal_assist::integration::inject_line(kind)
         );
         let outcome = self.write_as(
@@ -684,6 +729,10 @@ impl super::Pane {
             WriteOrigin::Foreign(WriteSource::IntegrationScript),
         );
         if !outcome.is_queued() {
+            let _ = self.write_as(
+                b" stty echo 2>/dev/null\r",
+                WriteOrigin::Foreign(WriteSource::IntegrationScript),
+            );
             self.assist.end_integration(now);
             return Err(IntegrationError::WriteFailed(outcome));
         }

@@ -1303,6 +1303,10 @@ impl Pane {
         self.assist
             .sync_context(self.id, self.generation, &target, now);
         self.assist.after_output(self.driver.pump_mut(), now);
+        // 关回显已经等够了：接着发真正的集成脚本（此时 TTY 不再回显那一长串）。
+        if let Some(kind) = self.assist.take_inject_after_echo_off(now) {
+            let _ = self.finish_integration_inject(kind);
+        }
         self.auto_integration_tick(now);
         let live = self.state == PaneState::Live && self.is_session();
         self.assist.suggest_tick(live, now)

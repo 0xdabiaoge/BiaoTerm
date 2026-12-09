@@ -151,7 +151,8 @@ mod real {
                     .ok_or("没有标签")?;
                 let have = match state {
                     IntegrationState::Off => "off",
-                    IntegrationState::Handshake { .. } => "handshake",
+                    IntegrationState::SuppressingEcho { .. }
+                    | IntegrationState::Handshake { .. } => "handshake",
                     IntegrationState::Active { .. } => "active",
                     IntegrationState::Failed { .. } => "failed",
                 };

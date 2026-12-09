@@ -301,7 +301,8 @@ pub(super) fn status_lines(view: Option<AssistView>) -> Vec<String> {
             ));
             match view.integration {
                 IntegrationState::Off => {}
-                IntegrationState::Handshake { kind, .. } => lines.push(format!(
+                IntegrationState::SuppressingEcho { kind, .. }
+                | IntegrationState::Handshake { kind, .. } => lines.push(format!(
                     "{}{}{}",
                     t(AssistMsg::Handshaking),
                     shell_name(kind),
@@ -338,7 +339,7 @@ fn auto_line(view: &AssistView) -> Option<&'static str> {
         Outcome::Enabled(_) => {
             if matches!(
                 view.integration,
-                IntegrationState::Handshake { .. } | IntegrationState::Active { .. }
+                IntegrationState::SuppressingEcho { .. } | IntegrationState::Handshake { .. } | IntegrationState::Active { .. }
             ) {
                 AssistMsg::AutoEnabled
             } else {
@@ -522,7 +523,7 @@ impl MainWindow {
         let can_enable = view.is_some_and(|view| {
             view.live
                 && view.enabled
-                && !matches!(view.integration, IntegrationState::Handshake { .. })
+                && !matches!(view.integration, IntegrationState::SuppressingEcho { .. } | IntegrationState::Handshake { .. })
         });
         let integration_on = view.is_some_and(|view| view.integration != IntegrationState::Off);
         let lines = status_lines(view);

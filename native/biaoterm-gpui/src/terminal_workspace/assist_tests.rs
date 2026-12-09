@@ -133,7 +133,8 @@ pub(super) fn at_prompt() -> (Pane, Remote) {
 
 pub(super) fn later(pane: &mut Pane, by: Duration) {
     let now = Instant::now() + by;
-    pane.assist.after_output(pane.driver.pump_mut(), now);
+    // 走完整观察路径：关回显之后的第二步发脚本也在这里触发。
+    pane.observe_input_at(now);
 }
 
 pub(super) fn confirmed(pane: &Pane) -> String {
@@ -584,11 +585,26 @@ fn enabling_the_integration_sends_one_space_led_line_and_waits_for_the_first_pro
     // 没有任何标记：不知道停在哪儿，由用户确认（界面那一步）之后才会走到这里。
     assert_eq!(pane.start_integration(ShellKind::Bash), Ok(()));
     let sent = remote.sent();
-    assert_eq!(sent.len(), 1, "只发一条");
-    let line = String::from_utf8(sent[0].clone()).unwrap();
+    assert_eq!(sent.len(), 1, "先发 stty -echo");
+    assert_eq!(
+        String::from_utf8(sent[0].clone()).unwrap(),
+        " stty -echo 2>/dev/null\r"
+    );
+    assert!(matches!(
+        pane.assist.integration(),
+        IntegrationState::SuppressingEcho {
+            kind: ShellKind::Bash,
+            ..
+        }
+    ));
+    later(&mut pane, Duration::from_millis(400));
+    let sent = remote.sent();
+    assert_eq!(sent.len(), 2, "第二步才是脚本");
+    let line = String::from_utf8(sent[1].clone()).unwrap();
     assert!(line.starts_with(' '), "前导空格：{line:.40}");
     assert!(line.ends_with('\r') && line.matches('\r').count() == 1);
     assert!(line.contains("__biaoterm_off"));
+    assert!(line.contains("stty echo"), "末尾恢复回显");
     assert!(matches!(
         pane.assist.integration(),
         IntegrationState::Handshake {
@@ -614,6 +630,11 @@ fn the_handshake_stops_after_ten_seconds_without_a_ready_mark_and_sends_nothing_
     let (mut pane, remote) = shell_pane();
     remote.set_echo(false);
     pane.start_integration(ShellKind::Zsh).unwrap();
+    later(&mut pane, Duration::from_millis(400));
+    assert!(matches!(
+        pane.assist.integration(),
+        IntegrationState::Handshake { .. }
+    ));
     later(&mut pane, HANDSHAKE_TIMEOUT - Duration::from_secs(1));
     assert!(matches!(
         pane.assist.integration(),
@@ -629,12 +650,12 @@ fn the_handshake_stops_after_ten_seconds_without_a_ready_mark_and_sends_nothing_
     assert!(!pane.assist.suggestions_available(), "失败后停止本地建议");
     assert_eq!(
         remote.sent().len(),
-        1,
-        "尚无可靠 Prompt，不自动往远端补发清理命令"
+        2,
+        "stty -echo + 脚本；尚无可靠 Prompt，不自动往远端补发清理命令"
     );
     // 下一次用户确认空闲后可以重试。
     assert_eq!(pane.start_integration(ShellKind::Zsh), Ok(()));
-    assert_eq!(remote.sent().len(), 2);
+    assert_eq!(remote.sent().len(), 3, "重试先再发一条 stty -echo");
 }
 
 #[test]
@@ -642,6 +663,7 @@ fn a_late_ready_mark_after_the_timeout_does_not_revive_a_failed_attempt_silently
     let (mut pane, remote) = shell_pane();
     remote.set_echo(false);
     pane.start_integration(ShellKind::Bash).unwrap();
+    later(&mut pane, Duration::from_millis(400));
     later(&mut pane, HANDSHAKE_TIMEOUT + Duration::from_secs(1));
     assert!(matches!(
         pane.assist.integration(),
@@ -724,6 +746,7 @@ fn a_rejected_script_write_reports_the_failure_and_leaves_the_integration_off() 
 fn the_script_never_enters_the_command_history_capture() {
     let (mut pane, remote) = at_prompt();
     pane.start_integration(ShellKind::Bash).unwrap();
+    later(&mut pane, Duration::from_millis(400));
     remote.output(&mut pane, b"\x1b]133;C\x07");
     let started: Vec<_> = pane
         .assist
@@ -744,7 +767,9 @@ fn the_script_never_enters_the_command_history_capture() {
 fn disabling_sends_the_cleanup_only_at_an_empty_idle_prompt_otherwise_it_is_left_to_the_user() {
     // 空闲提示符：发卸载命令，集成回到 Off。
     let (mut pane, remote) = shell_pane();
+    remote.set_echo(false);
     pane.start_integration(ShellKind::Bash).unwrap();
+    later(&mut pane, Duration::from_millis(400));
     remote.output(&mut pane, b"\r\n\x1b]133;A\x07$ \x1b]133;B\x07");
     assert!(matches!(
         pane.assist.integration(),
@@ -775,6 +800,7 @@ fn disabling_sends_the_cleanup_only_at_an_empty_idle_prompt_otherwise_it_is_left
     let (mut failed, remote) = shell_pane();
     remote.set_echo(false);
     failed.start_integration(ShellKind::Zsh).unwrap();
+    later(&mut failed, Duration::from_millis(400));
     later(&mut failed, HANDSHAKE_TIMEOUT + Duration::from_secs(1));
     let before = remote.sent().len();
     assert_eq!(failed.stop_integration(), StopOutcome::Manual);
@@ -784,7 +810,9 @@ fn disabling_sends_the_cleanup_only_at_an_empty_idle_prompt_otherwise_it_is_left
 #[test]
 fn the_integration_ends_with_the_session() {
     let (mut pane, remote) = shell_pane();
+    remote.set_echo(false);
     pane.start_integration(ShellKind::Bash).unwrap();
+    later(&mut pane, Duration::from_millis(400));
     remote.output(&mut pane, b"\r\n\x1b]133;A\x07$ \x1b]133;B\x07");
     assert!(matches!(
         pane.assist.integration(),
