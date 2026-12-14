@@ -660,13 +660,23 @@ fn linux_package_names_agree_between_the_script_and_the_release_pipeline() {
         "linux-aarch64-tar"
     );
 
+    // Linux 打包任务保留着，文件名仍和脚本一致；后续只发 Windows，这些任务不跑，发布步骤也不上传 Linux 包。
     let release = repo_file(".github/workflows/release.yml");
-    assert!(release.contains("BiaoTerm-$env:VERSION-linux-aarch64.deb"));
-    assert!(release.contains("BiaoTerm-$env:VERSION-linux-aarch64.tar.gz"));
-    assert!(release.contains("BiaoTerm-$env:VERSION-linux-x86_64.deb"));
-    assert!(release.contains("BiaoTerm-$env:VERSION-linux-x86_64.tar.gz"));
     assert!(release.contains("BiaoTerm-$VERSION-linux-x86_64.deb"));
     assert!(release.contains("BiaoTerm-$VERSION-linux-x86_64.tar.gz"));
+    assert!(release.contains("BiaoTerm-$VERSION-linux-aarch64.deb"));
+    assert!(release.contains("BiaoTerm-$VERSION-linux-aarch64.tar.gz"));
+    let sign_job = release.find("\n  release:\n").expect("有 release 任务");
+    let release_job = &release[sign_job..];
+    let publish = &release_job[release_job.find("gh release create").expect("建 Release")..];
+    for absent in [
+        "linux-x86_64.deb",
+        "linux-x86_64.tar.gz",
+        "linux-aarch64.deb",
+        "linux-aarch64.tar.gz",
+    ] {
+        assert!(!publish.contains(absent), "发布步骤不该上传 {absent}");
+    }
 }
 
 #[test]
@@ -845,7 +855,7 @@ fn only_the_final_release_job_touches_the_signing_key() {
         "ci_artifact: macos_x64_artifact_id",
         "rebuild_artifact: biaoterm-macos-release",
         "rebuild_artifact: biaoterm-macos-x64-release",
-        "needs.macos.result == 'success' && needs.macos-x64.result == 'success'",
+        "if: false",
         "secrets.MACOS_CERT_P12_BASE64",
         "secrets.APPLE_APP_PASSWORD",
         "--options runtime",
@@ -889,30 +899,32 @@ fn only_the_final_release_job_touches_the_signing_key() {
     ] {
         assert!(verify_job.contains(needed), "校验任务要有 {needed}");
     }
+    assert!(verify_job.contains("runs-on: windows-latest"));
+    assert!(
+        verify_job.contains(
+            "for pair in windows:biaoterm-windows tool:biaoterm-release-tool-windows; do"
+        ),
+        "校验只锁定 Windows 安装包和签名工具"
+    );
     for artifact in [
-        "biaoterm-windows",
-        "biaoterm-linux",
-        "biaoterm-linux-aarch64",
-        "biaoterm-macos",
-        "biaoterm-macos-x64",
-        "biaoterm-release-tool-windows",
+        "linux:biaoterm-linux",
+        "macos:biaoterm-macos",
+        "macos_x64:biaoterm-macos-x64",
     ] {
-        assert!(verify_job.contains(artifact), "{artifact}");
+        assert!(!verify_job.contains(artifact), "校验不该再要求 {artifact}");
     }
-    assert!(verify_job.contains("linux_aarch64_artifact_id"));
-    assert!(verify_job.contains("macos_artifact_id"));
-    assert!(verify_job.contains("macos_x64_artifact_id"));
     let linux_job = &release[linux..linux_aarch64];
     assert!(linux_job.contains("runs-on: ubuntu-22.04"));
     assert!(linux_job.contains("needs: verify"));
-    // 两个编译任务只在受控重建时跑。
-    assert!(linux_job.contains("if: needs.verify.outputs.rebuild == 'true'"));
+    // Linux 任务保留，但不跑也不构建。
+    assert!(linux_job.contains("if: false"));
+    assert!(!linux_job.contains("if: needs.verify.outputs.rebuild == 'true'"));
     assert!(linux_job.contains("./scripts/package-linux.sh"));
     assert!(linux_job.contains("./scripts/linux-container-check.sh"));
     let linux_aarch64_job = &release[linux_aarch64..windows];
     assert!(linux_aarch64_job.contains("runs-on: ubuntu-22.04-arm"));
     assert!(linux_aarch64_job.contains("needs: verify"));
-    assert!(linux_aarch64_job.contains("if: needs.verify.outputs.rebuild == 'true'"));
+    assert!(linux_aarch64_job.contains("if: false"));
     assert!(linux_aarch64_job.contains("./scripts/package-linux.sh --arch aarch64"));
     assert!(linux_aarch64_job.contains("./scripts/linux-container-check.sh"));
     assert!(linux_aarch64_job.contains("name: biaoterm-linux-aarch64-release"));
@@ -923,7 +935,7 @@ fn only_the_final_release_job_touches_the_signing_key() {
     let macos_job = &release[macos..macos_x64];
     assert!(macos_job.contains("runs-on: macos-latest"));
     assert!(macos_job.contains("needs: verify"));
-    assert!(macos_job.contains("if: needs.verify.outputs.rebuild == 'true'"));
+    assert!(macos_job.contains("if: false"));
     assert!(macos_job.contains("ref: ${{ needs.verify.outputs.commit }}"));
     assert!(macos_job.contains("native/installer/macos/build-app.sh"));
     assert!(macos_job.contains("name: biaoterm-macos-release"));
@@ -932,7 +944,7 @@ fn only_the_final_release_job_touches_the_signing_key() {
     let macos_x64_job = &release[macos_x64..macos_sign];
     assert!(macos_x64_job.contains("runs-on: macos-15-intel"));
     assert!(macos_x64_job.contains("needs: verify"));
-    assert!(macos_x64_job.contains("if: needs.verify.outputs.rebuild == 'true'"));
+    assert!(macos_x64_job.contains("if: false"));
     assert!(macos_x64_job.contains("native/installer/macos/build-app.sh --arch x64"));
     assert!(macos_x64_job.contains("name: biaoterm-macos-x64-release"));
     // 签名、发布只在 release 任务里，而且要等五个编译任务都成功。
@@ -942,7 +954,8 @@ fn only_the_final_release_job_touches_the_signing_key() {
             "needs: [verify, linux, linux-aarch64, windows, macos, macos-x64, macos-sign]"
         )
     );
-    assert!(release_job.contains("needs.macos-sign.result == 'success'"));
+    assert!(!release_job.contains("needs.macos-sign.result == 'success'"));
+    assert!(release_job.contains("needs.windows.result == 'success'"));
     // macOS 包只取本次 macos-sign 签好的那份；Developer ID 证书和 Apple 账号不进这个任务。
     assert!(release_job.contains("name: biaoterm-macos-signed-arm64"));
     assert!(release_job.contains("name: biaoterm-macos-signed-x64"));
@@ -951,16 +964,16 @@ fn only_the_final_release_job_touches_the_signing_key() {
     for word in ["MACOS_CERT", "APPLE_ID", "APPLE_APP_PASSWORD"] {
         assert!(!release_job.contains(word), "release 任务里不能有 {word}");
     }
-    assert!(release_job.contains("needs.linux-aarch64.result == 'success'"));
-    assert!(release_job.contains("needs.macos.result == 'success'"));
-    assert!(release_job.contains("needs.macos-x64.result == 'success'"));
-    assert!(release_job.contains("-LinuxDebPath"));
-    assert!(release_job.contains("-LinuxTarPath"));
-    assert!(release_job.contains("-LinuxAarch64DebPath"));
-    assert!(release_job.contains("-LinuxAarch64TarPath"));
+    assert!(!release_job.contains("needs.linux-aarch64.result == 'success'"));
+    assert!(!release_job.contains("needs.macos.result == 'success'"));
+    assert!(!release_job.contains("needs.macos-x64.result == 'success'"));
+    assert!(!release_job.contains("-LinuxDebPath"));
+    assert!(!release_job.contains("-LinuxTarPath"));
+    assert!(!release_job.contains("-LinuxAarch64DebPath"));
+    assert!(!release_job.contains("-LinuxAarch64TarPath"));
     assert!(release_job.contains("-PortablePath"));
-    assert!(release_job.contains("-MacZipPath"));
-    assert!(release_job.contains("-MacX64ZipPath"));
+    assert!(!release_job.contains("-MacZipPath"));
+    assert!(!release_job.contains("-MacX64ZipPath"));
     assert!(release_job.contains("environment: release"));
     // CI 产物按 run ID + artifact ID 取回；签名任务用预编译的签名工具，不装 Rust。
     assert!(release_job.contains("run-id: ${{ needs.verify.outputs.ci_run_id }}"));
@@ -1206,19 +1219,20 @@ fn the_macos_zip_is_published_but_never_signed_or_listed_in_latest_json() {
     let release = repo_file(".github/workflows/release.yml");
     let sign_job = release.find("\n  release:\n").expect("有 release 任务");
     let release_job = &release[sign_job..];
-    let check_at = release_job
-        .find("Assert-MacosZip $mac[0].FullName $v 'arm64'")
-        .expect("核对 macOS arm64 包");
-    assert!(check_at < release_job.find("写出更新私钥").expect("写私钥步骤"));
-    assert!(release_job.contains("Assert-MacosZip $macX64[0].FullName $v 'x64'"));
-    assert!(release_job.contains("Assert-Names 'macOS arm64 包' $mac"));
-    assert!(release_job.contains("Assert-Names 'macOS x64 包' $macX64"));
+    // 后续只发 Windows：发布任务不再核对、也不上传 macOS 包。打包脚本和签名脚本里的名字仍保留。
+    assert!(!release_job.contains("Assert-MacosZip $mac"));
+    assert!(!release_job.contains("Assert-Names 'macOS arm64 包'"));
+    assert!(!release_job.contains("Assert-Names 'macOS x64 包'"));
     let create_at = release_job
         .find("- name: 创建 Release")
         .expect("建 Release 步骤");
     assert!(
-        release_job[create_at..]
+        !release_job[create_at..]
             .contains(r#"(Join-Path $dist "BiaoTerm-$env:VERSION-macos-arm64.zip")"#)
+    );
+    assert!(
+        !release_job[create_at..]
+            .contains(r#"(Join-Path $dist "BiaoTerm-$env:VERSION-macos-x64.zip")"#)
     );
 }
 
@@ -1248,19 +1262,23 @@ fn a_prerelease_tag_is_never_published_as_the_latest_release() {
     assert!(later.starts_with(
         "} else {\n            $assets += (Join-Path $dist 'latest.json')\n          }"
     ));
-    // 八个包和校验和都上传。
+    // 只上传 Windows 安装包、免安装版和校验和。
     for needed in [
         "Setup-$env:VERSION.exe",
         "windows-x64-portable.zip",
+        "SHA256SUMS.txt",
+    ] {
+        assert!(step.contains(needed), "{needed}");
+    }
+    for absent in [
         "linux-x86_64.deb",
         "linux-x86_64.tar.gz",
         "linux-aarch64.deb",
         "linux-aarch64.tar.gz",
         "macos-arm64.zip",
         "macos-x64.zip",
-        "SHA256SUMS.txt",
     ] {
-        assert!(step.contains(needed), "{needed}");
+        assert!(!step.contains(absent), "发布步骤不该上传 {absent}");
     }
     // 文档同步说清楚了这条规则。
     let doc = repo_file("docs/RELEASING.md");
