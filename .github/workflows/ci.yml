@@ -340,6 +340,9 @@ jobs:
     name: 核心库（macos-latest）
     runs-on: macos-latest
     timeout-minutes: 60
+    # 暂时跳过：macos-latest 多次分不到托管机器，这个任务还没开始就被取消，整次 CI 因此失败。
+    # 原生应用的 macOS ARM 任务仍会跑，发版需要的 biaoterm-macos 产物也由它上传。
+    if: false
 
     steps:
       - name: 取代码
