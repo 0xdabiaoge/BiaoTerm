@@ -11,8 +11,7 @@ use std::time::Duration;
 use biaoterm_core::model::{Host, Protocol, ProxyMode};
 use biaoterm_core::ssh::connection::Connection;
 use biaoterm_core::ssh::latency::{
-    self, LatencyMonitor, LatencyViewer, Level, ProbeOutcome, Sample, TcpProbe,
-    format_sample,
+    self, LatencyMonitor, LatencyViewer, Level, ProbeOutcome, Sample, TcpProbe, format_sample,
 };
 
 /// 未连接主机的 TCP 探测间隔。

@@ -599,24 +599,24 @@ impl MainWindow {
             if let Some((title, hint)) = quick_empty
                 && query.trim().is_empty()
             {
-                    return v_flex()
-                        .py_16()
-                        .gap_2()
-                        .items_center()
-                        .text_color(tokens.text_muted)
-                        .child(Icon::new(crate::icons::Ico::Star).size_8())
-                        .child(
-                            div()
-                                .typo(Role::GroupTitle, tokens)
-                                .child(crate::i18n::t(title)),
-                        )
-                        .child(
-                            div()
-                                .typo(Role::Body, tokens)
-                                .text_color(tokens.text_muted)
-                                .child(crate::i18n::t(hint)),
-                        )
-                        .into_any_element();
+                return v_flex()
+                    .py_16()
+                    .gap_2()
+                    .items_center()
+                    .text_color(tokens.text_muted)
+                    .child(Icon::new(crate::icons::Ico::Star).size_8())
+                    .child(
+                        div()
+                            .typo(Role::GroupTitle, tokens)
+                            .child(crate::i18n::t(title)),
+                    )
+                    .child(
+                        div()
+                            .typo(Role::Body, tokens)
+                            .text_color(tokens.text_muted)
+                            .child(crate::i18n::t(hint)),
+                    )
+                    .into_any_element();
             }
             return v_flex()
                 .py_16()
@@ -1234,31 +1234,31 @@ impl MainWindow {
                     col.flex_1()
                 };
                 col.child(
+                    div()
+                        .when(!mask_on, |d| d.truncate())
+                        .typo(Role::Caption, tokens)
+                        .font_family(crate::fonts::mono_text_family())
+                        .when(mask_on, |d| d.text_color(tokens.caution))
+                        .child(detail),
+                )
+                .when(show_specs && !specs_line.is_empty(), |d| {
+                    d.child(
                         div()
-                            .when(!mask_on, |d| d.truncate())
+                            .truncate()
                             .typo(Role::Caption, tokens)
-                            .font_family(crate::fonts::mono_text_family())
-                            .when(mask_on, |d| d.text_color(tokens.caution))
-                            .child(detail),
+                            .text_color(tokens.text_muted)
+                            .child(SharedString::from(specs_line.clone())),
                     )
-                    .when(show_specs && !specs_line.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .truncate()
-                                .typo(Role::Caption, tokens)
-                                .text_color(tokens.text_muted)
-                                .child(SharedString::from(specs_line.clone())),
-                        )
-                    })
-                    .when_some(note.clone(), |d, note| {
-                        d.child(
-                            div()
-                                .truncate()
-                                .typo(Role::Caption, tokens)
-                                .text_color(tokens.text_muted)
-                                .child(SharedString::from(note)),
-                        )
-                    })
+                })
+                .when_some(note.clone(), |d, note| {
+                    d.child(
+                        div()
+                            .truncate()
+                            .typo(Role::Caption, tokens)
+                            .text_color(tokens.text_muted)
+                            .child(SharedString::from(note)),
+                    )
+                })
             })
             .child(div().w(px(56.0)).flex_none().child(badge(
                 protocol_form::protocol_tag(host.protocol.protocol),

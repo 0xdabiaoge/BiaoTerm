@@ -23,12 +23,12 @@ use super::drag::{DragChip, DragGroup, DragHost, DragItem, DropHint, Scope};
 use super::drag_scroll::ScrollArea;
 use super::host_tree::{self, TreeRow};
 use super::info_panel::InfoField;
+use super::nav::MainView;
 use super::page_logic::{InfoRow, PASSWORD_MASK, host_info_rows, info_row_copy_text};
 use super::protocol_form;
 use super::tree_guides;
 use super::vault_menus::{GroupMenuSpec, HostMenuSpec, group_menu, host_menu, ungrouped_menu};
 use super::widgets::{act, icon_button, protocol_icon};
-use super::nav::MainView;
 use super::{GroupSel, MainWindow};
 use crate::app_theme::Tokens;
 use crate::i18n::{Msg, t};
@@ -438,45 +438,43 @@ impl MainWindow {
                 .flex_none()
                 .gap_1()
                 .items_center()
-                .children(
-                    HEADER_ACTIONS.iter().map(|action| {
-                        let entity = entity.clone();
-                        let kind = action.kind;
-                        let tip = t(action.tooltip);
-                        if kind == HeaderKind::ImportExport {
-                            return self.render_import_export_button(
-                                action.id,
-                                px(26.0),
-                                true,
-                                tokens,
-                                &entity,
-                                cx,
-                            );
-                        }
-                        div()
-                            .id(action.id)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(26.0))
-                            .rounded(px(crate::app_theme::CARD_RADIUS - 4.0))
-                            .text_color(top_muted)
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(top_hover).text_color(top_text))
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
-                            })
-                            .child(action.icon().size_4())
-                            .on_click(move |_, window, cx| {
-                                entity.update(cx, |this, cx| match kind {
-                                    HeaderKind::NewHost => this.new_host(window, cx),
-                                    HeaderKind::NewGroup => this.new_group(None, window, cx),
-                                    HeaderKind::ImportExport => {}
-                                });
-                            })
-                            .into_any_element()
-                    }),
-                )
+                .children(HEADER_ACTIONS.iter().map(|action| {
+                    let entity = entity.clone();
+                    let kind = action.kind;
+                    let tip = t(action.tooltip);
+                    if kind == HeaderKind::ImportExport {
+                        return self.render_import_export_button(
+                            action.id,
+                            px(26.0),
+                            true,
+                            tokens,
+                            &entity,
+                            cx,
+                        );
+                    }
+                    div()
+                        .id(action.id)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(26.0))
+                        .rounded(px(crate::app_theme::CARD_RADIUS - 4.0))
+                        .text_color(top_muted)
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(top_hover).text_color(top_text))
+                        .tooltip(move |window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
+                        })
+                        .child(action.icon().size_4())
+                        .on_click(move |_, window, cx| {
+                            entity.update(cx, |this, cx| match kind {
+                                HeaderKind::NewHost => this.new_host(window, cx),
+                                HeaderKind::NewGroup => this.new_group(None, window, cx),
+                                HeaderKind::ImportExport => {}
+                            });
+                        })
+                        .into_any_element()
+                }))
         });
         // 终端页是两排四个页签：主机页的新建按钮放到页签下方，页签才能占满侧边栏宽度。
         let actions_below_tabs = side_switch.is_some() && self.nav.view == MainView::Terminal;

@@ -21,7 +21,7 @@ use crate::app_theme::Tokens;
 use crate::i18n::{Msg, t};
 use crate::icons::Ico;
 use crate::settings::SftpDockSide;
-use crate::typography::{Role, Typo as _};
+use crate::typography::{Role, Typo as _, UiTextXs as _};
 
 /// 侧边栏现在显示哪一页（只有左侧模式下才有「文件」页；不持久化，每次启动是「主机」）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -56,7 +56,9 @@ impl Msg for SidebarFilesMsg {
             Self::TabCommands => "命令",
             Self::TabHistory => "历史",
             Self::NoSession => "没有可用的 SSH 终端。切到一个 SSH 终端标签后，这里会显示它的文件。",
-            Self::CommandsEmpty => "还没有快捷命令。点下方「管理命令」添加；这里按分组列出，单击发送到当前终端。",
+            Self::CommandsEmpty => {
+                "还没有快捷命令。点下方「管理命令」添加；这里按分组列出，单击发送到当前终端。"
+            }
             Self::CommandsTitle => "命令管理",
             Self::CommandsManage => "管理命令",
         }
@@ -374,26 +376,20 @@ impl MainWindow {
                 ))
                 .into_any_element();
         }
-        segmented_bar(
-            "sidebar-page",
-            tabs,
-            tokens,
-            move |index, window, cx| {
-                entity.update(cx, |this, cx| {
-                    let with_files = this.sidebar_mode(cx)
-                        || this.nav.view == MainView::Terminal;
-                    let on_terminal = this.nav.view == MainView::Terminal;
-                    match (with_files, index) {
-                        (_, 0) => this.show_sidebar_hosts(cx),
-                        (true, 1) => this.show_sidebar_files(window, cx),
-                        (true, 2) | (false, 1) => this.show_sidebar_commands(cx),
-                        (true, 3) if on_terminal => this.show_sidebar_history(cx),
-                        (false, 2) if on_terminal => this.show_sidebar_history(cx),
-                        _ => {}
-                    }
-                });
-            },
-        )
+        segmented_bar("sidebar-page", tabs, tokens, move |index, window, cx| {
+            entity.update(cx, |this, cx| {
+                let with_files = this.sidebar_mode(cx) || this.nav.view == MainView::Terminal;
+                let on_terminal = this.nav.view == MainView::Terminal;
+                match (with_files, index) {
+                    (_, 0) => this.show_sidebar_hosts(cx),
+                    (true, 1) => this.show_sidebar_files(window, cx),
+                    (true, 2) | (false, 1) => this.show_sidebar_commands(cx),
+                    (true, 3) if on_terminal => this.show_sidebar_history(cx),
+                    (false, 2) if on_terminal => this.show_sidebar_history(cx),
+                    _ => {}
+                }
+            });
+        })
         .into_any_element()
     }
 
@@ -445,12 +441,11 @@ impl MainWindow {
                     .font_weight(::gpui::FontWeight::MEDIUM)
                     .child(content.title),
             )
-            .children(content.subtitle.map(|sub| {
-                div()
-                    .text_xs()
-                    .text_color(tokens.text_muted)
-                    .child(sub)
-            }))
+            .children(
+                content
+                    .subtitle
+                    .map(|sub| div().text_xs_ui().text_color(tokens.text_muted).child(sub)),
+            )
             .child(
                 div()
                     .id("sidebar-history-body")
@@ -544,19 +539,15 @@ impl MainWindow {
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
                         .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                                .build(window, cx)
                         })
                         .on_click(move |_, window, cx| {
                             run.update(cx, |this, cx| {
                                 this.run_quick_command(&run_id, false, window, cx);
                             });
                         })
-                        .child(
-                            div()
-                                .truncate()
-                                .text_sm()
-                                .child(name),
-                        )
+                        .child(div().truncate().text_sm().child(name))
                         .into_any_element(),
                 );
             }

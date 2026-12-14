@@ -476,8 +476,11 @@ mod tests {
             .map(|k| (*k).to_owned())
             .collect();
         let rows = super::super::host_tree::visible_rows(&groups, &hosts, None, &open, false);
-        // 全部主机 / prod / db(子分组) / db-1 / web-1 / 未分组 / tmp-1
-        assert_eq!(shape_strings(&rows), ["-", "-", "├", "|└", "└", "-", "└"]);
+        // 全部主机 / 收藏 / 最近 / 常用 / prod / db(子分组) / db-1 / web-1 / 未分组 / tmp-1
+        assert_eq!(
+            shape_strings(&rows),
+            ["-", "-", "-", "-", "-", "├", "|└", "└", "-", "└"]
+        );
     }
 
     #[test]
