@@ -93,7 +93,7 @@ jobs:
     name: 校验（tag、版本、CI 运行和产物）
     # 手动触发只接受从 main 触发：别的分支上的工作流文件可能被改过。
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -120,6 +120,7 @@ jobs:
 
       - name: 校验 tag、版本号、更新说明、公钥，锁定 main 上的 CI 运行和产物
         id: check
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -201,7 +202,8 @@ jobs:
             echo "受控重建：不用 CI 产物，下面的 linux / linux-aarch64 / windows / macos / macos-x64 任务从这个提交重新编译。"
           else
             arts=$(gh api -X GET "repos/$GH_REPO/actions/runs/$run_id/artifacts" -f per_page=100)
-            for pair in windows:biaoterm-windows linux:biaoterm-linux linux_aarch64:biaoterm-linux-aarch64 macos:biaoterm-macos macos_x64:biaoterm-macos-x64 tool:biaoterm-release-tool-windows; do
+            # 后续只发 Windows：只锁定 Windows 安装包和签名工具。Linux / macOS 产物不再要求。
+            for pair in windows:biaoterm-windows tool:biaoterm-release-tool-windows; do
               key=${pair%%:*}; name=${pair#*:}
               all=$(jq -c --arg n "$name" '[.artifacts[] | select(.name == $n)]' <<<"$arts")
               live=$(jq -c --argjson id "$run_id" --arg sha "$head" '[.[]
@@ -236,7 +238,8 @@ jobs:
   linux:
     name: 受控重建 Linux 包（ubuntu-22.04）
     needs: verify
-    if: needs.verify.outputs.rebuild == 'true'
+    # 暂时保留，但不跑也不构建：后续只跑 Windows。
+    if: false
     runs-on: ubuntu-22.04
     timeout-minutes: 150
     permissions:
@@ -296,7 +299,8 @@ jobs:
   linux-aarch64:
     name: 受控重建 Linux ARM64 包（ubuntu-22.04-arm）
     needs: verify
-    if: needs.verify.outputs.rebuild == 'true'
+    # 暂时保留，但不跑也不构建：后续只跑 Windows。
+    if: false
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 150
     permissions:
@@ -431,7 +435,8 @@ jobs:
   macos:
     name: 受控重建 macOS 包（macos-latest）
     needs: verify
-    if: needs.verify.outputs.rebuild == 'true'
+    # 暂时保留，但不跑也不构建：后续只跑 Windows。
+    if: false
     runs-on: macos-latest
     timeout-minutes: 90
     permissions:
@@ -492,7 +497,8 @@ jobs:
   macos-x64:
     name: 受控重建 macOS Intel 包（macos-15-intel）
     needs: verify
-    if: needs.verify.outputs.rebuild == 'true'
+    # 暂时保留，但不跑也不构建：后续只跑 Windows。
+    if: false
     runs-on: macos-15-intel
     timeout-minutes: 90
     permissions:
@@ -556,12 +562,8 @@ jobs:
     name: macOS 包：Developer ID 签名与公证，未配置密钥时原样放行（${{ matrix.arch }}）
     needs: [verify, macos, macos-x64]
     # 和 release 一样：手动触发只接受从 main 触发；受控重建时要求两个 macOS 编译任务都成功。
-    if: >-
-      !cancelled()
-      && (github.event_name == 'push' || github.ref == 'refs/heads/main')
-      && needs.verify.result == 'success'
-      && (needs.verify.outputs.rebuild != 'true'
-          || (needs.macos.result == 'success' && needs.macos-x64.result == 'success'))
+    # 暂时保留，但不跑也不构建：后续只发 Windows。
+    if: false
     strategy:
       fail-fast: true
       matrix:
@@ -859,11 +861,7 @@ jobs:
       !cancelled()
       && (github.event_name == 'push' || github.ref == 'refs/heads/main')
       && needs.verify.result == 'success'
-      && needs.macos-sign.result == 'success'
-      && (needs.verify.outputs.rebuild != 'true'
-          || (needs.linux.result == 'success' && needs.linux-aarch64.result == 'success'
-              && needs.windows.result == 'success' && needs.macos.result == 'success'
-              && needs.macos-x64.result == 'success'))
+      && (needs.verify.outputs.rebuild != 'true' || needs.windows.result == 'success')
     runs-on: windows-latest
     timeout-minutes: 60
     environment: release
@@ -930,7 +928,7 @@ jobs:
           path: windows-dist
 
       - name: 取回 Linux 包（CI 产物）
-        if: needs.verify.outputs.rebuild != 'true'
+        if: false
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.verify.outputs.linux_artifact_id }}
@@ -939,7 +937,7 @@ jobs:
           path: linux-dist
 
       - name: 取回 Linux ARM64 包（CI 产物）
-        if: needs.verify.outputs.rebuild != 'true'
+        if: false
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.verify.outputs.linux_aarch64_artifact_id }}
@@ -949,12 +947,14 @@ jobs:
 
       # 两个 macOS 包都取本次运行 macos-sign 的产物（平时和受控重建一样）：配了 Apple 密钥时是重签、公证、staple 过的，没配时是 CI 的 ad-hoc 原包。
       - name: 取回 macOS 包（本次 macos-sign 的产物）
+        if: false
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: biaoterm-macos-signed-arm64
           path: macos-dist
 
       - name: 取回 macOS Intel 包（本次 macos-sign 的产物）
+        if: false
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: biaoterm-macos-signed-x64
@@ -978,14 +978,14 @@ jobs:
           path: windows-dist
 
       - name: 取回 Linux 包（受控重建）
-        if: needs.verify.outputs.rebuild == 'true'
+        if: false
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: biaoterm-linux-release
           path: linux-dist
 
       - name: 取回 Linux ARM64 包（受控重建）
-        if: needs.verify.outputs.rebuild == 'true'
+        if: false
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: biaoterm-linux-aarch64-release
@@ -1030,16 +1030,6 @@ jobs:
           $v = $env:VERSION
           $win = Get-Files 'windows-dist'
           Assert-Names 'Windows 包' $win @("BiaoTerm-Setup-$v.exe", "BiaoTerm-$v-windows-x64-portable.zip")
-          $linux = Get-Files 'linux-dist'
-          Assert-Names 'Linux x86_64 包' $linux @("BiaoTerm-$v-linux-x86_64.deb", "BiaoTerm-$v-linux-x86_64.tar.gz")
-          $linuxArm = Get-Files 'linux-aarch64-dist'
-          Assert-Names 'Linux aarch64 包' $linuxArm @("BiaoTerm-$v-linux-aarch64.deb", "BiaoTerm-$v-linux-aarch64.tar.gz")
-          $mac = Get-Files 'macos-dist'
-          Assert-Names 'macOS arm64 包' $mac @("BiaoTerm-$v-macos-arm64.zip")
-          Assert-MacosZip $mac[0].FullName $v 'arm64'
-          $macX64 = Get-Files 'macos-x64-dist'
-          Assert-Names 'macOS x64 包' $macX64 @("BiaoTerm-$v-macos-x64.zip")
-          Assert-MacosZip $macX64[0].FullName $v 'x64'
           $tool = Get-Files 'tool-dist'
           Assert-Names '签名工具' $tool @('release_tool.exe')
 
@@ -1081,18 +1071,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "$archName tar.gz 里没有 $root/biaoterm-mcp。" }
             Assert-ElfMachine (Join-Path $unpack "$root/biaoterm-mcp") $machine "$archName tar.gz 里的 biaoterm-mcp" $arch
           }
-          Assert-LinuxTar $linux 'x86_64' 'x86-64' ([uint16]0x3E) 'tar-check-x86_64'
-          Assert-LinuxTar $linuxArm 'aarch64' 'AArch64' ([uint16]0xB7) 'tar-check-aarch64'
-
           $dist = Join-Path $env:GITHUB_WORKSPACE "dist\$v"
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
-          $packages = @($win) + @($linux) + @($linuxArm) + @($mac) + @($macX64)
+          $packages = @($win)
           foreach ($f in $packages) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dist $f.Name) -Force }
           "BIATERM_RELEASE_TOOL=$($tool[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           foreach ($f in $packages + @($tool)) {
             Write-Host ("{0}  {1}  {2} 字节" -f (Get-FileHash -Algorithm SHA256 -LiteralPath $f.FullName).Hash.ToLowerInvariant(), $f.Name, $f.Length)
           }
-          Write-Host "核对通过：版本 $v 的八个包和签名工具。"
+          Write-Host "核对通过：版本 $v 的 Windows 包和签名工具。"
 
       # 私钥只在"写文件"到"清理"之间存在于磁盘，文件放在 runner 的临时目录；下面的清理步骤 always() 一定会删。
       - name: 写出更新私钥（临时文件）
@@ -1120,12 +1107,6 @@ jobs:
             -InstallerPath (Join-Path $dist "BiaoTerm-Setup-$env:VERSION.exe") `
             -PortablePath (Join-Path $dist "BiaoTerm-$env:VERSION-windows-x64-portable.zip") `
             -KeyPath (Join-Path $env:RUNNER_TEMP 'biaoterm-updater.key') `
-            -LinuxDebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.deb") `
-            -LinuxTarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.tar.gz") `
-            -LinuxAarch64DebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.deb") `
-            -LinuxAarch64TarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.tar.gz") `
-            -MacZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-arm64.zip") `
-            -MacX64ZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-x64.zip") `
             -OutDir $dist `
             -Repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -1150,12 +1131,6 @@ jobs:
             -InstallerPath (Join-Path $dist "BiaoTerm-Setup-$env:VERSION.exe") `
             -PortablePath (Join-Path $dist "BiaoTerm-$env:VERSION-windows-x64-portable.zip") `
             -KeyPath (Join-Path $keyDir 'updater.key') `
-            -LinuxDebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.deb") `
-            -LinuxTarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.tar.gz") `
-            -LinuxAarch64DebPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.deb") `
-            -LinuxAarch64TarPath (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.tar.gz") `
-            -MacZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-arm64.zip") `
-            -MacX64ZipPath (Join-Path $dist "BiaoTerm-$env:VERSION-macos-x64.zip") `
             -UpdaterJson $updater `
             -OutDir $dist `
             -Repo $env:GITHUB_REPOSITORY
@@ -1190,13 +1165,7 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw "tag $env:TAG 的 Release 已经存在，不会覆盖。" }
           $assets = @(
             (Join-Path $dist "BiaoTerm-Setup-$env:VERSION.exe"),
-            (Join-Path $dist "BiaoTerm-$env:VERSION-windows-x64-portable.zip"),
-            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.deb"),
-            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-x86_64.tar.gz"),
-            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.deb"),
-            (Join-Path $dist "BiaoTerm-$env:VERSION-linux-aarch64.tar.gz"),
-            (Join-Path $dist "BiaoTerm-$env:VERSION-macos-arm64.zip"),
-            (Join-Path $dist "BiaoTerm-$env:VERSION-macos-x64.zip")
+            (Join-Path $dist "BiaoTerm-$env:VERSION-windows-x64-portable.zip")
           )
           $flags = @()
           if ($env:VERSION.Contains('-')) {
