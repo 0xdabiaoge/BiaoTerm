@@ -2017,13 +2017,17 @@ mod poll_tests {
         }
 
         fn collect<'a>(&'a self, _conn: &'a ()) -> BoxFuture<'a, Result<ServerStatus, String>> {
-            self.collects.fetch_add(1, Ordering::SeqCst);
+            let index = self.collects.fetch_add(1, Ordering::SeqCst);
             let fails = self.collect_fails.load(Ordering::SeqCst);
             Box::pin(async move {
                 if fails {
                     Err("执行状态命令失败：连接断了".to_owned())
                 } else {
-                    Ok(status())
+                    let mut sample = status();
+                    // 和真实采集一样：第一次没有上一次计数，之后才有差值。
+                    // 否则每次都像首轮，轮询会一直按 200ms 的补采间隔走。
+                    sample.has_previous = index > 0;
+                    Ok(sample)
                 }
             })
         }
@@ -2216,10 +2220,10 @@ mod poll_tests {
         assert_eq!(link.dials(), 1, "两个订阅者只拨一次号");
 
         hub.unsubscribe(3);
-        std::thread::sleep(Duration::from_millis(100));
         let still_running = link.collects();
-        std::thread::sleep(Duration::from_millis(100));
-        assert!(link.collects() > still_running, "还有一个订阅者，不能停");
+        wait_until("还有一个订阅者，不能停", || {
+            link.collects() > still_running
+        });
 
         hub.unsubscribe(3);
         std::thread::sleep(Duration::from_millis(150));
