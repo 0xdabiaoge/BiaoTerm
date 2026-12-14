@@ -164,7 +164,23 @@ pub fn sync_vault_visible(hosts: &[Host], visible: bool) {
         bump(&mut state);
     }
 
+    let kick = visible && !state.targets.is_empty() && probe_enabled();
+    drop(state);
     ensure_tcp_loop();
+    // 主机页刚露出来（或目标刚就绪）时先探一轮，不要干等 45 秒间隔。
+    // 页面藏起来就清掉这次标记，下次再打开再探。不在这里嵌套加锁。
+    static KICKED_WHILE_VISIBLE: AtomicBool = AtomicBool::new(false);
+    if !visible {
+        KICKED_WHILE_VISIBLE.store(false, Ordering::SeqCst);
+    } else if kick && !KICKED_WHILE_VISIBLE.swap(true, Ordering::SeqCst) {
+        if let Ok(runtime) = crate::ssh_backend::runtime() {
+            runtime.spawn(async {
+                refresh_round().await;
+            });
+        } else {
+            KICKED_WHILE_VISIBLE.store(false, Ordering::SeqCst);
+        }
+    }
 }
 
 fn tcp_probe_eligible(host: &Host) -> bool {

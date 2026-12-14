@@ -731,12 +731,13 @@ impl MainWindow {
                 let button = Button::new(("host-connect", id as usize))
                     .compact()
                     .success()
-                    .icon(IconName::Play)
-                    .tooltip(crate::i18n::t(VaultMsg::Connect));
+                    .icon(IconName::Play);
+                // 有文字时不再挂「Connect」提示：提示层默认画在按钮上方，会盖住上一行
+                // （这里是 Telnet 行）的连接按钮，看起来像两个 Connect 叠在一起。
                 let button = if with_label {
                     button.label(crate::i18n::t(VaultMsg::Connect))
                 } else {
-                    button
+                    button.tooltip(crate::i18n::t(VaultMsg::Connect))
                 };
                 button.on_click(move |_, window, cx| {
                     cx.stop_propagation();
