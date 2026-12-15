@@ -92,6 +92,7 @@ mod transfer;
 mod view;
 mod view_dialogs;
 mod view_move;
+mod xt_files;
 
 use dialogs::Dialog;
 pub use drag::{SftpDrag, terminal_insert_text};
@@ -2114,6 +2115,8 @@ pub struct SftpDemo {
     icon_refresh: u64,
     _subscriptions: Vec<Subscription>,
     _tick: Task<()>,
+    /// 文件面板补的常驻按钮、树形视图和目录书签（见 `xt_files`）。
+    xt: xt_files::XtFiles,
 }
 
 /// 0.2.14 设置里的“默认显示隐藏文件”（`sftp_show_hidden`）：两栏的初始开关。
@@ -2281,6 +2284,7 @@ impl SftpDemo {
             icon_refresh: 0,
             _subscriptions: Vec::new(),
             _tick: Task::ready(()),
+            xt: xt_files::XtFiles::default(),
         };
         this._subscriptions = this.build_subscriptions(window, cx);
         this.request_local_start(wanted_local);
@@ -2544,6 +2548,10 @@ impl SftpDemo {
         }
         // 压缩 / 解压的提示条每秒要跳一下用时。
         if self.busy.is_some() {
+            changed = true;
+        }
+        // 树形视图里后台读回来的目录。
+        if self.xt_poll_tree() {
             changed = true;
         }
         if changed {

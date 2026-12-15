@@ -3382,6 +3382,109 @@ impl TerminalWorkspace {
         self.tabs.active().map(|tab| tab.id)
     }
 
+    /// 活动标签的分屏树（布局保存记下分屏形状用）。
+    pub(crate) fn active_split_tree(&self) -> Option<Node> {
+        self.tabs.active().map(|tab| tab.tree.clone())
+    }
+
+    /// 布局恢复：把活动标签的分屏改成保存时的形状。
+    /// 先收掉多余窗格（只留第一个），再按形状逐个拆分，最后套用保存的比例。
+    /// 形状已经一样时不动，免得白白重开窗格里的 shell。
+    pub(crate) fn restore_active_split(
+        &mut self,
+        shape: &crate::main_window::SplitShape,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::main_window::SplitShape;
+        let Some(tab) = self.tabs.active() else {
+            return;
+        };
+        if SplitShape::of_tree(&tab.tree) == *shape {
+            return;
+        }
+        while self.pane_count() > 1 {
+            let last = self.pane_count() - 1;
+            let Some(tab) = self.tabs.active_mut() else {
+                return;
+            };
+            let Some(mut pane) = tab.close_pane_at(last) else {
+                break;
+            };
+            pane.close();
+        }
+        fn build(
+            ws: &mut TerminalWorkspace,
+            shape: &SplitShape,
+            pane_id: PaneId,
+            cx: &mut Context<TerminalWorkspace>,
+        ) {
+            let SplitShape::Split {
+                down,
+                first,
+                second,
+                ..
+            } = shape
+            else {
+                return;
+            };
+            let Some(index) = ws
+                .tabs
+                .active()
+                .and_then(|tab| tab.panes.iter().position(|pane| pane.id == pane_id))
+            else {
+                return;
+            };
+            ws.focus_pane(index);
+            let axis = if *down { Axis::Y } else { Axis::X };
+            if !ws.split_active(axis, cx) {
+                return;
+            }
+            let Some(new_id) = ws.tabs.active().and_then(|tab| {
+                tab.panes
+                    .iter()
+                    .position(|pane| pane.id == pane_id)
+                    .and_then(|at| tab.panes.get(at + 1))
+                    .map(|pane| pane.id)
+            }) else {
+                return;
+            };
+            build(ws, first, pane_id, cx);
+            build(ws, second, new_id, cx);
+        }
+        if let Some(root) = self
+            .tabs
+            .active()
+            .and_then(|tab| tab.panes.first().map(|pane| pane.id))
+        {
+            build(self, shape, root, cx);
+        }
+        fn ratios(node: &mut Node, shape: &SplitShape) {
+            if let (
+                Node::Split(split),
+                SplitShape::Split {
+                    ratio,
+                    first,
+                    second,
+                    ..
+                },
+            ) = (node, shape)
+            {
+                split.ratio = split_tree::clamp_ratio(*ratio);
+                ratios(&mut split.first, first);
+                ratios(&mut split.second, second);
+            }
+        }
+        if let Some(tab) = self.tabs.active_mut() {
+            ratios(&mut tab.tree, shape);
+            if let Some(first) = tab.panes.first().map(|_| 0) {
+                tab.active_pane = first;
+            }
+        }
+        self.reset_interaction();
+        self.refresh();
+        cx.notify();
+    }
+
     /// 聚焦窗格的 AI 终端编号（V2-G10b）：AI 把「这台主机的焦点终端」认成它。没连上 / 离线窗格没有。
     pub(crate) fn active_terminal_id(&self) -> Option<String> {
         self.pane()

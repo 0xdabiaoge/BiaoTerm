@@ -26,7 +26,7 @@ use crate::typography::{Role, Typo as _};
 /// 本文件（服务器概览面板）的界面文案。CPU / PID 这类通用缩写两个语言下写法相同；主机名、
 /// 内核版本、进程名、命令、挂载点、网卡名这些来自远端的数据照原样显示。
 #[derive(Clone, Copy, Debug)]
-enum OverviewMsg {
+pub(super) enum OverviewMsg {
     Accumulating,
     SinceBoot,
     ProcCpu,
@@ -434,7 +434,7 @@ fn section(
 }
 
 /// 用量条（0.2.14 的 `Bar`）。
-fn bar(percent: u8, tokens: &Tokens) -> impl IntoElement {
+pub(super) fn xt_bar(percent: u8, tokens: &Tokens) -> impl IntoElement {
     div()
         .h(px(6.0))
         .w_full()
@@ -507,6 +507,7 @@ fn cores_section(cores: &[Option<u8>], tokens: &Tokens) -> AnyElement {
         .into_any_element()
 }
 
+#[allow(dead_code)]
 fn mounts_section(summary: &StatusSummary, tokens: &Tokens) -> AnyElement {
     v_flex()
         .gap_2()
@@ -540,7 +541,7 @@ fn mounts_section(summary: &StatusSummary, tokens: &Tokens) -> AnyElement {
                                 )
                                 .child(div().flex_none().child(format!("{}%", mount.percent))),
                         )
-                        .child(bar(mount.percent, tokens))
+                        .child(xt_bar(mount.percent, tokens))
                         .child(
                             h_flex()
                                 .justify_between()
@@ -930,15 +931,24 @@ fn connections_button(entity: Entity<MainWindow>, tokens: &Tokens) -> AnyElement
 }
 
 /// 面板内容（有数据时）。每一节拆成单独的函数，debug 构建里栈帧才不会撑爆。
+/// 面板内容（有数据时）。每一节拆成单独的函数，debug 构建里栈帧才不会撑爆。
+///
+/// 最上面固定是「系统信息」卡；其余卡片按用户配置的顺序和显示开关画（`xt_overview`），
+/// 默认顺序和原来的各节一致，只在中间插入「CPU 走势」「内存明细」两张新卡。
+#[allow(clippy::too_many_arguments)]
 fn overview_body(
     s: &StatusSummary,
     history: &VecDeque<(f64, f64)>,
+    cpu_history: &VecDeque<u8>,
+    address: &str,
+    cards: &super::xt_overview::CardConfig,
     scroll: &::gpui::ScrollHandle,
     layout: OverviewLayout,
     proc_mode: ProcMode,
     entity: &Entity<MainWindow>,
     tokens: &Tokens,
 ) -> AnyElement {
+    use super::xt_overview::{self, Card};
     let stats = &s.stats;
     let net_extra = s.net_rate.map(|(rx, tx)| {
         format!(
@@ -953,72 +963,103 @@ fn overview_body(
         .min_h_0()
         .overflow_y_scroll()
         .track_scroll(scroll)
-        .child(rings_section(s, layout, tokens))
-        .child(section(
-            t(OverviewMsg::Network),
-            net_extra,
-            Some(connections_button(entity.clone(), tokens)),
-            net_chart(history, tokens),
-            tokens,
-        ));
-    if !stats.per_core_percent.is_empty() {
-        body = body.child(section(
-            t(OverviewMsg::Cores),
-            Some(stats.per_core_percent.len().to_string()),
-            None,
-            cores_section(&stats.per_core_percent, tokens),
-            tokens,
-        ));
+        .child(xt_overview::system_card(address, s, tokens));
+    for card in &cards.order {
+        if !cards.visible(*card) {
+            continue;
+        }
+        match card {
+            Card::Rings => {
+                body = body.child(rings_section(s, layout, tokens));
+            }
+            Card::CpuTrend => {
+                body = body.child(xt_overview::cpu_trend_card(s, cpu_history, tokens));
+            }
+            Card::Memory => {
+                body = body.child(xt_overview::memory_card(s, tokens));
+            }
+            Card::Network => {
+                body = body.child(section(
+                    t(OverviewMsg::Network),
+                    net_extra.clone(),
+                    Some(connections_button(entity.clone(), tokens)),
+                    v_flex()
+                        .gap_1()
+                        .child(xt_overview::network_totals(s, tokens))
+                        .child(net_chart(history, tokens))
+                        .into_any_element(),
+                    tokens,
+                ));
+            }
+            Card::Cores => {
+                if !stats.per_core_percent.is_empty() {
+                    body = body.child(section(
+                        t(OverviewMsg::Cores),
+                        Some(stats.per_core_percent.len().to_string()),
+                        None,
+                        cores_section(&stats.per_core_percent, tokens),
+                        tokens,
+                    ));
+                }
+            }
+            Card::Processes => {
+                if !stats.top_processes.is_empty() || !stats.top_cpu_processes.is_empty() {
+                    body = body.child(section(
+                        t(OverviewMsg::Processes),
+                        None,
+                        Some(
+                            h_flex()
+                                .gap_1p5()
+                                .items_center()
+                                .child(proc_mode_switch(entity, proc_mode, tokens))
+                                .child(process_manager_button(entity.clone(), tokens))
+                                .into_any_element(),
+                        ),
+                        processes_section(s, proc_mode, tokens),
+                        tokens,
+                    ));
+                }
+            }
+            Card::System => {
+                body = body.child(section(
+                    t(OverviewMsg::System),
+                    None,
+                    None,
+                    system_section(s, layout, tokens),
+                    tokens,
+                ));
+            }
+            Card::Storage => {
+                if !stats.mounts.is_empty() {
+                    body = body.child(section(
+                        t(OverviewMsg::Storage),
+                        Some(stats.mounts.len().to_string()),
+                        None,
+                        // 原来的分区列表改画成每个分区一张小卡（内容相同，另加类型标签和读写速度）。
+                        xt_overview::partition_cards(s, tokens),
+                        tokens,
+                    ));
+                }
+            }
+            Card::Nics => {
+                let nics = if stats.net_interfaces.is_empty() {
+                    div()
+                        .typo(Role::Caption, tokens)
+                        .child(t(OverviewMsg::NoNicData))
+                        .into_any_element()
+                } else {
+                    interfaces_section(s, tokens)
+                };
+                body = body.child(section(
+                    t(OverviewMsg::Nics),
+                    Some(stats.net_interfaces.len().to_string()),
+                    None,
+                    nics,
+                    tokens,
+                ));
+            }
+        }
     }
-    // 进程 Top 靠近 XTerminal：紧接核心用量，避免落在系统/磁盘后面要往下滚才看见。
-    if !stats.top_processes.is_empty() || !stats.top_cpu_processes.is_empty() {
-        body = body.child(section(
-            t(OverviewMsg::Processes),
-            None,
-            Some(
-                h_flex()
-                    .gap_1p5()
-                    .items_center()
-                    .child(proc_mode_switch(entity, proc_mode, tokens))
-                    .child(process_manager_button(entity.clone(), tokens))
-                    .into_any_element(),
-            ),
-            processes_section(s, proc_mode, tokens),
-            tokens,
-        ));
-    }
-    body = body.child(section(
-        t(OverviewMsg::System),
-        None,
-        None,
-        system_section(s, layout, tokens),
-        tokens,
-    ));
-    if !stats.mounts.is_empty() {
-        body = body.child(section(
-            t(OverviewMsg::Storage),
-            Some(stats.mounts.len().to_string()),
-            None,
-            mounts_section(s, tokens),
-            tokens,
-        ));
-    }
-    // 网卡明细仍单独一节；「所有连接」入口已放在 Network 标题上。
-    let nics = if stats.net_interfaces.is_empty() {
-        div()
-            .typo(Role::Caption, tokens)
-            .child(t(OverviewMsg::NoNicData))
-            .into_any_element()
-    } else {
-        interfaces_section(s, tokens)
-    };
-    body = body.child(section(
-        t(OverviewMsg::Nics),
-        Some(stats.net_interfaces.len().to_string()),
-        None,
-        nics,
-        tokens,
-    ));
     body.into_any_element()
 }
 
@@ -1119,6 +1160,19 @@ impl MainWindow {
             .map(|host| host.name.clone())
             .unwrap_or_else(|| t(OverviewMsg::ServerOverview).to_owned());
         let entity = cx.entity();
+        let cards = self.xt_cards();
+        let mask_on = self.store.layout().mask_data;
+        let address = self
+            .store
+            .host(host_id)
+            .map(|host| {
+                if mask_on {
+                    super::page_logic::masked_host_detail(host)
+                } else {
+                    super::protocol_form::host_detail(host)
+                }
+            })
+            .unwrap_or_default();
         let summary: Option<StatusSummary> = self
             .status
             .as_ref()
@@ -1193,6 +1247,7 @@ impl MainWindow {
                     .font_weight(FontWeight::MEDIUM)
                     .child(::gpui::SharedString::from(title)),
             )
+            .child(self.xt_cards_button(tokens, cx))
             .child(refresh)
             .child(close);
 
@@ -1213,6 +1268,9 @@ impl MainWindow {
             Some(s) => overview_body(
                 s,
                 &self.docks.net,
+                &self.docks.cpu,
+                &address,
+                &cards,
                 &self.docks.overview_scroll,
                 layout,
                 self.docks.overview_procs,
@@ -1264,6 +1322,7 @@ impl MainWindow {
                 .border_color(tokens.border)
                 .bg(tokens.surface)
                 .child(header)
+                .children(self.xt_cards_panel(tokens, cx))
                 .child(body)
                 .child(handle)
                 .into_any_element(),

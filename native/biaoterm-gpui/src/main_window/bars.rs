@@ -890,6 +890,7 @@ impl MainWindow {
             .child(list)
             .child(broadcast_button)
             .child(Self::quick_expand_button(&entity, false, tokens))
+            .child(self.xt_quick_float_button(tokens, cx))
             .into_any_element()
     }
 

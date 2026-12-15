@@ -31,7 +31,7 @@ pub const CPU_MODEL_PROBE: &str = r#"cpumodel=$( { awk '/^(model name|cpu model|
 /// 采集脚本。参照 Netcatty `linuxStatsCommand`：每项 `|| echo""` 兜底，
 /// 占内存最多的进程带 BusyBox 的两级回退（`top -b` → 裸 `ps`）。
 /// 字段分隔符 `;`（进程内部）和 `,`（条目之间）都被脚本替换成 `_`，不会串。
-pub const STATS_SCRIPT: &str = "cores=$(awk '/^cpu[0-9]/ {n++} END {print n+0}' /proc/stat 2>/dev/null); case \"$cores\" in ''|0|*[!0-9]*) cores=$(nproc 2>/dev/null); case \"$cores\" in ''|0|*[!0-9]*) cores=1;; esac;; esac; cpuraw=$(awk '/^cpu / {total=0; for(i=2;i<=NF;i++) total+=$i; printf \"%d %d\", total, $5}' /proc/stat 2>/dev/null || echo \"\"); percoreraw=$(awk '/^cpu[0-9]/ {total=0; for(i=2;i<=NF;i++) total+=$i; printf \"%d:%d,\", total, $5}' /proc/stat 2>/dev/null | sed 's/,$//' || echo \"\"); meminfo=$(awk '/^MemTotal:/{t=$2} /^MemFree:/{f=$2} /^Buffers:/{b=$2} /^Cached:/{c=$2} /^SReclaimable:/{s=$2} /^SwapTotal:/{st=$2} /^SwapFree:/{sf=$2} END{printf \"%d %d %d %d %d %d\", t/1024, f/1024, b/1024, (c+s)/1024, st/1024, sf/1024}' /proc/meminfo 2>/dev/null || echo \"\"); procs=$(if procraw=$(ps -eo pid,%mem,comm --sort=-%mem 2>/dev/null); then printf \"%s\\n\" \"$procraw\" | awk 'NR>1 && NR<=11 {gsub(/;/, \"_\", $3); printf \"%s;%.1f;%s,\", $1, $2, $3}' | sed 's/,$//'; elif topraw=$(top -b -n 1 2>/dev/null); then printf \"%s\\n\" \"$topraw\" | awk '$1 == \"PID\" {for(i=1;i<=NF;i++){if($i==\"%VSZ\") mem_col=i; else if($i==\"COMMAND\") cmd_col=i} next} $1 ~ /^[0-9]+$/ && mem_col && cmd_col {pct=$(mem_col); gsub(/%/, \"\", pct); cmd=$(cmd_col); gsub(/;/, \"_\", cmd); print pct \";\" $1 \";\" cmd}' | sort -t ';' -k1,1rn | head -10 | awk -F';' '{printf \"%s;%.1f;%s,\", $2, $1, $3}' | sed 's/,$//'; else ps ww 2>/dev/null | awk -v total=$(awk '/^MemTotal:/{print $2}' /proc/meminfo) '$1 ~ /^[0-9]+$/ {v=$3; unit=substr(v,length(v),1); mult=1; if(unit==\"m\"||unit==\"M\")mult=1024; else if(unit==\"g\"||unit==\"G\")mult=1048576; sub(/[mMgG]$/, \"\", v); pct=total>0?v*mult*100/total:0; cmd=$5; gsub(/;/, \"_\", cmd); print pct, $1, cmd}' | sort -rn | head -10 | awk '{printf \"%s;%.1f;%s,\", $2, $1, $3}' | sed 's/,$//'; fi); procscpu=$(if procraw=$(ps -eo pid,%cpu,comm --sort=-%cpu 2>/dev/null); then printf \"%s\\n\" \"$procraw\" | awk -v me=$$ 'NR>1 && $1 != me && $3 != \"ps\" {gsub(/;/, \"_\", $3); printf \"%s;%.1f;%s,\", $1, $2, $3; if (++n >= 10) exit}' | sed 's/,$//'; elif topraw=$(top -b -n 1 2>/dev/null); then printf \"%s\\n\" \"$topraw\" | awk '$1 == \"PID\" {for(i=1;i<=NF;i++){if($i==\"%CPU\") cpu_col=i; else if($i==\"COMMAND\") cmd_col=i} next} $1 ~ /^[0-9]+$/ && cpu_col && cmd_col && $(cmd_col) != \"top\" {pct=$(cpu_col); gsub(/%/, \"\", pct); cmd=$(cmd_col); gsub(/;/, \"_\", cmd); print pct \";\" $1 \";\" cmd}' | sort -t ';' -k1,1rn | head -10 | awk -F';' '{printf \"%s;%.1f;%s,\", $2, $1, $3}' | sed 's/,$//'; fi); net=$(cat /proc/net/dev 2>/dev/null | awk 'NR>2 {gsub(/^[ \\t]+/, \"\"); split($0, a, \":\"); iface=a[1]; if(iface != \"lo\" && iface !~ /^veth/ && iface !~ /^docker/ && iface !~ /^br-/) {split(a[2], b); printf \"%s:%s:%s,\", iface, b[1], b[9]}}' | sed 's/,$//' || echo \"\"); disks=$(df -kP / 2>/dev/null | awk 'NR==2 {printf \"%s:%s:%s\", $6, $3, $2}' || echo \"\"); mounts=$( { df -kPT 2>/dev/null || df -kP 2>/dev/null; } | awk 'NR>1 { if (NF>=7) { src=$1; t=$2; total=$3; used=$4; m=$7 } else { src=$1; t=\"-\"; total=$2; used=$3; m=$6 } if (t ~ /^(tmpfs|devtmpfs|overlay|squashfs|proc|sysfs|cgroup|cgroup2|devpts|mqueue|autofs|efivarfs|ramfs|nsfs|tracefs|debugfs|fuse.lxcfs)$/) next; if (src ~ /^(tmpfs|overlay|shm|none|udev|devtmpfs)$/) next; if (index(m, \"/proc\") == 1 || index(m, \"/sys\") == 1 || index(m, \"/dev\") == 1 || index(m, \"/run\") == 1 || index(m, \"/var/lib/docker/\") == 1 || index(m, \"/snap/\") == 1) next; if (total + 0 <= 0) next; if (seen[src]++) next; if (++count > 32) next; gsub(/[;,|:]/, \"_\", m); gsub(/[;,|:]/, \"_\", src); gsub(/[;,|:]/, \"_\", t); printf \"%s;%s;%s;%s;%s,\", m, t, src, used, total }' | sed 's/,$//' || echo \"\"); hostname_value=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo \"\"); osname=$(awk -F= '/^PRETTY_NAME=/{gsub(/\"/,\"\",$2);print $2;exit}' /etc/os-release 2>/dev/null || uname -s 2>/dev/null || echo \"\"); kernel=$(uname -r 2>/dev/null || echo \"\"); uptime=$(awk '{printf \"%.0f\",$1}' /proc/uptime 2>/dev/null || echo \"\"); loadavg=$(awk '{print $1\" \"$2\" \"$3}' /proc/loadavg 2>/dev/null || echo \"\"); echo \"CPURAW:$cpuraw|CORES:$cores|PERCORERAW:$percoreraw|MEMINFO:$meminfo|PROCS:$procs|PROCSCPU:$procscpu|NET:$net|DISK:$disks|HOST:$hostname_value|OS:$osname|KERNEL:$kernel|UPTIME:$uptime|LOAD:$loadavg|MOUNTS:$mounts\"";
+pub const STATS_SCRIPT: &str = "cores=$(awk '/^cpu[0-9]/ {n++} END {print n+0}' /proc/stat 2>/dev/null); case \"$cores\" in ''|0|*[!0-9]*) cores=$(nproc 2>/dev/null); case \"$cores\" in ''|0|*[!0-9]*) cores=1;; esac;; esac; cpuraw=$(awk '/^cpu / {total=0; for(i=2;i<=NF;i++) total+=$i; printf \"%d %d\", total, $5}' /proc/stat 2>/dev/null || echo \"\"); percoreraw=$(awk '/^cpu[0-9]/ {total=0; for(i=2;i<=NF;i++) total+=$i; printf \"%d:%d,\", total, $5}' /proc/stat 2>/dev/null | sed 's/,$//' || echo \"\"); meminfo=$(awk '/^MemTotal:/{t=$2} /^MemFree:/{f=$2} /^Buffers:/{b=$2} /^Cached:/{c=$2} /^SReclaimable:/{s=$2} /^SwapTotal:/{st=$2} /^SwapFree:/{sf=$2} END{printf \"%d %d %d %d %d %d\", t/1024, f/1024, b/1024, (c+s)/1024, st/1024, sf/1024}' /proc/meminfo 2>/dev/null || echo \"\"); procs=$(if procraw=$(ps -eo pid,%mem,comm --sort=-%mem 2>/dev/null); then printf \"%s\\n\" \"$procraw\" | awk 'NR>1 && NR<=11 {gsub(/;/, \"_\", $3); printf \"%s;%.1f;%s,\", $1, $2, $3}' | sed 's/,$//'; elif topraw=$(top -b -n 1 2>/dev/null); then printf \"%s\\n\" \"$topraw\" | awk '$1 == \"PID\" {for(i=1;i<=NF;i++){if($i==\"%VSZ\") mem_col=i; else if($i==\"COMMAND\") cmd_col=i} next} $1 ~ /^[0-9]+$/ && mem_col && cmd_col {pct=$(mem_col); gsub(/%/, \"\", pct); cmd=$(cmd_col); gsub(/;/, \"_\", cmd); print pct \";\" $1 \";\" cmd}' | sort -t ';' -k1,1rn | head -10 | awk -F';' '{printf \"%s;%.1f;%s,\", $2, $1, $3}' | sed 's/,$//'; else ps ww 2>/dev/null | awk -v total=$(awk '/^MemTotal:/{print $2}' /proc/meminfo) '$1 ~ /^[0-9]+$/ {v=$3; unit=substr(v,length(v),1); mult=1; if(unit==\"m\"||unit==\"M\")mult=1024; else if(unit==\"g\"||unit==\"G\")mult=1048576; sub(/[mMgG]$/, \"\", v); pct=total>0?v*mult*100/total:0; cmd=$5; gsub(/;/, \"_\", cmd); print pct, $1, cmd}' | sort -rn | head -10 | awk '{printf \"%s;%.1f;%s,\", $2, $1, $3}' | sed 's/,$//'; fi); procscpu=$(if procraw=$(ps -eo pid,%cpu,comm --sort=-%cpu 2>/dev/null); then printf \"%s\\n\" \"$procraw\" | awk -v me=$$ 'NR>1 && $1 != me && $3 != \"ps\" {gsub(/;/, \"_\", $3); printf \"%s;%.1f;%s,\", $1, $2, $3; if (++n >= 10) exit}' | sed 's/,$//'; elif topraw=$(top -b -n 1 2>/dev/null); then printf \"%s\\n\" \"$topraw\" | awk '$1 == \"PID\" {for(i=1;i<=NF;i++){if($i==\"%CPU\") cpu_col=i; else if($i==\"COMMAND\") cmd_col=i} next} $1 ~ /^[0-9]+$/ && cpu_col && cmd_col && $(cmd_col) != \"top\" {pct=$(cpu_col); gsub(/%/, \"\", pct); cmd=$(cmd_col); gsub(/;/, \"_\", cmd); print pct \";\" $1 \";\" cmd}' | sort -t ';' -k1,1rn | head -10 | awk -F';' '{printf \"%s;%.1f;%s,\", $2, $1, $3}' | sed 's/,$//'; fi); net=$(cat /proc/net/dev 2>/dev/null | awk 'NR>2 {gsub(/^[ \\t]+/, \"\"); split($0, a, \":\"); iface=a[1]; if(iface != \"lo\" && iface !~ /^veth/ && iface !~ /^docker/ && iface !~ /^br-/) {split(a[2], b); printf \"%s:%s:%s,\", iface, b[1], b[9]}}' | sed 's/,$//' || echo \"\"); disks=$(df -kP / 2>/dev/null | awk 'NR==2 {printf \"%s:%s:%s\", $6, $3, $2}' || echo \"\"); mounts=$( { df -kPT 2>/dev/null || df -kP 2>/dev/null; } | awk 'NR>1 { if (NF>=7) { src=$1; t=$2; total=$3; used=$4; m=$7 } else { src=$1; t=\"-\"; total=$2; used=$3; m=$6 } if (t ~ /^(tmpfs|devtmpfs|overlay|squashfs|proc|sysfs|cgroup|cgroup2|devpts|mqueue|autofs|efivarfs|ramfs|nsfs|tracefs|debugfs|fuse.lxcfs)$/) next; if (src ~ /^(tmpfs|overlay|shm|none|udev|devtmpfs)$/) next; if (index(m, \"/proc\") == 1 || index(m, \"/sys\") == 1 || index(m, \"/dev\") == 1 || index(m, \"/run\") == 1 || index(m, \"/var/lib/docker/\") == 1 || index(m, \"/snap/\") == 1) next; if (total + 0 <= 0) next; if (seen[src]++) next; if (++count > 32) next; gsub(/[;,|:]/, \"_\", m); gsub(/[;,|:]/, \"_\", src); gsub(/[;,|:]/, \"_\", t); printf \"%s;%s;%s;%s;%s,\", m, t, src, used, total }' | sed 's/,$//' || echo \"\"); hostname_value=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo \"\"); osname=$(awk -F= '/^PRETTY_NAME=/{gsub(/\"/,\"\",$2);print $2;exit}' /etc/os-release 2>/dev/null || uname -s 2>/dev/null || echo \"\"); kernel=$(uname -r 2>/dev/null || echo \"\"); uptime=$(awk '{printf \"%.0f\",$1}' /proc/uptime 2>/dev/null || echo \"\"); loadavg=$(awk '{print $1\" \"$2\" \"$3}' /proc/loadavg 2>/dev/null || echo \"\"); tz=$(timedatectl show -p Timezone --value 2>/dev/null); case \"$tz\" in '') tz=$(cat /etc/timezone 2>/dev/null);; esac; case \"$tz\" in '') tz=$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||');; esac; case \"$tz\" in '') tz=$(date +%Z 2>/dev/null);; esac; tz=$(printf \"%s\" \"$tz\" | tr '|:' '__' | cut -c1-64); diskio=$(awk '{printf \"%s:%s:%s,\", $3, $6, $10}' /proc/diskstats 2>/dev/null | sed 's/,$//'); diskmap=$(for f in /sys/block/dm-*/dm/name; do [ -r \"$f\" ] || continue; n=${f%/dm/name}; n=${n##*/}; printf \"%s:%s,\" \"$(cat \"$f\" | tr '|:,' '___')\" \"$n\"; done | sed 's/,$//'); echo \"CPURAW:$cpuraw|CORES:$cores|PERCORERAW:$percoreraw|MEMINFO:$meminfo|PROCS:$procs|PROCSCPU:$procscpu|NET:$net|DISK:$disks|HOST:$hostname_value|OS:$osname|KERNEL:$kernel|UPTIME:$uptime|LOAD:$loadavg|MOUNTS:$mounts|TZ:$tz|DISKIO:$diskio|DISKMAP:$diskmap\"";
 
 /// 一次采样里一块网卡的原始计数。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +83,12 @@ pub struct StatsSample {
     pub cpu_model: Option<String>,
     /// 输出里有没有 `CPUMODEL:` 段：有 = 探测跑过了（哪怕结果是空），不用再探。
     pub cpu_model_probed: bool,
+    /// 时区（如 `Asia/Shanghai`）；拿不到是空串。
+    pub timezone: String,
+    /// `/proc/diskstats` 里每块盘的累计读写扇区（512 字节）。
+    pub disk_io: Vec<DiskCounters>,
+    /// 设备映射名（`/dev/mapper/<名字>`）→ `dm-N`。
+    pub disk_map: Vec<(String, String)>,
     /// 输出里连 `CORES:` 这种最稳的字段都没有 → 系统不是 Linux（或 shell 不行）。
     pub parseable: bool,
 }
@@ -152,6 +158,14 @@ pub struct MountRaw {
     pub total_kb: u64,
 }
 
+/// 一块盘的累计读写扇区。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiskCounters {
+    pub name: String,
+    pub read_sectors: u64,
+    pub write_sectors: u64,
+}
+
 /// 一个分区的用量（概览面板的"存储"）。
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct MountUsage {
@@ -162,6 +176,10 @@ pub struct MountUsage {
     pub used_mib: f64,
     pub total_mib: f64,
     pub percent: u8,
+    /// 这块盘的读取速度（字节/秒）；第一次采样或对不上设备时是 `None`。
+    pub read_bps: Option<f64>,
+    /// 这块盘的写入速度（字节/秒）。
+    pub write_bps: Option<f64>,
 }
 
 /// 解析 `MOUNTS:` 段的一项：`挂载点;类型;设备;已用KB;总KB`。
@@ -239,6 +257,8 @@ pub struct ServerStats {
     /// CPU 型号（如 "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz"）；拿不到是 `None`，
     /// 界面就只显示"CPU"。
     pub cpu_model: Option<String>,
+    /// 服务器时区；拿不到是空串，界面显示 `--`。
+    pub timezone: String,
 }
 
 /// 差值计算的上下文：上一次的原始计数 + 两次采样隔了多久。
@@ -247,6 +267,8 @@ pub struct PreviousSample {
     pub cpu_total: Option<CpuCounters>,
     pub per_core: Vec<CpuCounters>,
     pub net: Vec<NetCounters>,
+    /// 上一次的磁盘累计读写。
+    pub disk_io: Vec<DiskCounters>,
     /// 上一次采样到这一次采样隔了多久（网速差值的分母）。第一次采样没有。
     /// 由调用方在 [`StatsSample::diff`] 之前按两次采样的时刻填上（见 [`StatsCollector`]）。
     pub elapsed: Option<Duration>,
@@ -263,6 +285,7 @@ impl PreviousSample {
         self.cpu_total = sample.cpu_total;
         self.per_core = sample.per_core.clone();
         self.net = sample.net.clone();
+        self.disk_io = sample.disk_io.clone();
         self.elapsed = None;
     }
 }
@@ -353,6 +376,34 @@ impl StatsSample {
                             seen_any_key = true;
                         }
                     }
+                }
+                "TZ" => {
+                    sample.timezone = value.to_owned();
+                }
+                "DISKIO" => {
+                    sample.disk_io = value
+                        .split(',')
+                        .filter_map(|entry| {
+                            let mut parts = entry.trim().split(':');
+                            let name = parts.next()?.trim().to_owned();
+                            let read_sectors = parts.next()?.trim().parse().ok()?;
+                            let write_sectors = parts.next()?.trim().parse().ok()?;
+                            (!name.is_empty()).then_some(DiskCounters {
+                                name,
+                                read_sectors,
+                                write_sectors,
+                            })
+                        })
+                        .collect();
+                }
+                "DISKMAP" => {
+                    sample.disk_map = value
+                        .split(',')
+                        .filter_map(|entry| {
+                            let (name, dm) = entry.trim().split_once(':')?;
+                            Some((name.to_owned(), dm.to_owned()))
+                        })
+                        .collect();
                 }
                 "MOUNTS" => {
                     sample.mounts = value
@@ -498,7 +549,26 @@ impl StatsSample {
                 .map(|raw| {
                     let total_mib = kb_to_mib(raw.total_kb);
                     let used_mib = kb_to_mib(raw.used_kb);
+                    let (read_bps, write_bps) = match (
+                        self.disk_counters_for(&raw.source, &self.disk_io),
+                        self.disk_counters_for(&raw.source, &previous.disk_io),
+                        previous.elapsed,
+                    ) {
+                        (Some(now), Some(prev), Some(elapsed)) if !elapsed.is_zero() => {
+                            let secs = elapsed.as_secs_f64();
+                            let rate = |now: u64, prev: u64| {
+                                (now >= prev).then(|| (now - prev) as f64 * 512.0 / secs)
+                            };
+                            (
+                                rate(now.read_sectors, prev.read_sectors),
+                                rate(now.write_sectors, prev.write_sectors),
+                            )
+                        }
+                        _ => (None, None),
+                    };
                     MountUsage {
+                        read_bps,
+                        write_bps,
                         mount: raw.mount.clone(),
                         fs_type: raw.fs_type.clone(),
                         source: raw.source.clone(),
@@ -518,7 +588,29 @@ impl StatsSample {
             load_5m: self.load.get(1).copied(),
             load_15m: self.load.get(2).copied(),
             cpu_model: self.cpu_model.clone(),
+            timezone: self.timezone.clone(),
         }
+    }
+
+    /// 挂载来源（`/dev/vdc`、`/dev/mapper/vg-lv`）对应的磁盘计数。
+    fn disk_counters_for<'a>(
+        &self,
+        source: &str,
+        list: &'a [DiskCounters],
+    ) -> Option<&'a DiskCounters> {
+        let base = source.rsplit('/').next().unwrap_or(source);
+        if base.is_empty() {
+            return None;
+        }
+        if let Some(found) = list.iter().find(|d| d.name == base) {
+            return Some(found);
+        }
+        if source.contains("/mapper/") {
+            if let Some((_, dm)) = self.disk_map.iter().find(|(name, _)| name == base) {
+                return list.iter().find(|d| &d.name == dm);
+            }
+        }
+        None
     }
 }
 
@@ -891,6 +983,7 @@ mod tests {
                 },
             ],
             elapsed: Some(Duration::from_secs(3)),
+            ..PreviousSample::default()
         };
 
         let stats = sample.diff(&previous);
@@ -965,6 +1058,7 @@ mod tests {
                 tx_bytes: 888888,
             }],
             elapsed: Some(Duration::from_secs(3)),
+            ..PreviousSample::default()
         };
         let stats = sample.diff(&previous);
 
@@ -1036,6 +1130,7 @@ mod tests {
                 tx_bytes: 0,
             }],
             elapsed: Some(Duration::from_secs(3)),
+            ..PreviousSample::default()
         };
         let stats = sample.diff(&previous);
         assert_eq!(stats.net_interfaces.len(), 2);
@@ -1070,6 +1165,7 @@ mod tests {
             per_core: vec![],
             net: vec![],
             elapsed: Some(Duration::from_secs(3)),
+            ..PreviousSample::default()
         };
         let stats = sample.diff(&previous);
         assert_eq!(stats.cpu_percent, Some(0));

@@ -185,6 +185,8 @@ mod real {
                     used_mib: mib(21.4),
                     total_mib: mib(58.0),
                     percent: 37,
+                    read_bps: Some(1_258_291.0),
+                    write_bps: Some(312_320.0),
                 },
                 MountUsage {
                     mount: "/mnt/data/archive/2026/very-long-mount-point-name".to_owned(),
@@ -193,6 +195,8 @@ mod real {
                     used_mib: mib(410.0),
                     total_mib: mib(500.0),
                     percent: 82,
+                    read_bps: Some(0.0),
+                    write_bps: Some(75_776.0),
                 },
             ],
             top_processes: [
@@ -241,6 +245,7 @@ mod real {
             load_5m: Some(0.31),
             load_15m: Some(0.27),
             cpu_model: Some("Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz".to_owned()),
+            timezone: "Asia/Shanghai".to_owned(),
         }
     }
 

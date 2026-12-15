@@ -121,13 +121,32 @@ impl MainWindow {
                 .into_any_element();
         }
         let blank = self.workspace.read(cx).active_tab_is_blank();
-        let bars = self.render_bars(tokens, window, cx);
+        let floating = self.xt_quick_floating();
+        let bars = if floating {
+            // 悬浮模式：底部不放命令栏，只留撰写栏；命令栏改画成浮在终端右下角的卡片。
+            self.render_bars(tokens, window, cx)
+                .into_iter()
+                .skip(usize::from(self.quick_bar_open()))
+                .collect::<Vec<_>>()
+        } else {
+            self.render_bars(tokens, window, cx)
+        };
+        let quick_float = self.xt_quick_float_overlay(tokens, cx);
         // 服务器概览停靠在终端右边（终端让出宽度，不盖住输出），底部仍停在两条栏（它们在这个区域下面）上方。
         let overview = self.render_overview(tokens, cx);
         let launcher = blank.then(|| self.render_launcher(tokens, cx).into_any_element());
         v_flex()
             .size_full()
-            .child(terminal_row(self.workspace.clone(), launcher, overview))
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(terminal_row(self.workspace.clone(), launcher, overview))
+                    .children(quick_float)
+                    .children(self.xt_layout_menu_overlay(tokens, cx)),
+            )
             .children(bars)
             .into_any_element()
     }

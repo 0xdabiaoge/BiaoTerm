@@ -1098,8 +1098,29 @@ impl SftpDemo {
                 .size_full(),
             )
             .child(toolbar)
-            .child(header)
-            .child(list)
+            // 远端栏多一行常驻按钮（新建 / 上传 / 收藏 / 下载 / 更多 + 列表 / 树形切换），原来的工具栏不动。
+            .when(is_remote, |pane| {
+                pane.child(self.xt_render_toolbar(tokens, cx))
+            })
+            .children(if is_remote {
+                self.xt_render_bookmarks(tokens, cx)
+            } else {
+                None
+            })
+            .when(!(is_remote && self.xt_tree_on()), |pane| pane.child(header))
+            .map(|pane| {
+                if is_remote && self.xt_tree_on() {
+                    pane.child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_hidden()
+                            .child(self.xt_render_tree(tokens, cx)),
+                    )
+                } else {
+                    pane.child(list)
+                }
+            })
             .child(footer)
             // 另一栏拖来的条目：传到这一栏的当前目录（落在目录行上的由行自己接）。
             .drag_over::<SftpDrag>({

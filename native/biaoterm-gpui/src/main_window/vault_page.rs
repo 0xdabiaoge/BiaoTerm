@@ -360,22 +360,44 @@ impl MainWindow {
                 .text_color(tokens.text_muted)
                 .child(crate::i18n::t(VaultMsg::LatencyLegend))
         });
-        let mask_button = icon_only_button(
-            "vault-mask-data",
-            Icon::new(if mask_on {
-                crate::icons::Ico::ShieldCheck
-            } else {
-                crate::icons::Ico::ShieldAlert
-            }),
-            crate::i18n::t(if mask_on {
+        let mask_button = {
+            let tip: SharedString = crate::i18n::t(if mask_on {
                 VaultMsg::ShowData
             } else {
                 VaultMsg::MaskData
             })
-            .to_owned(),
-            mask_on,
-            tokens,
-        )
+            .to_owned()
+            .into();
+            div()
+                .id("vault-mask-data")
+                .flex()
+                .items_center()
+                .gap_1()
+                .h(px(28.0))
+                .px_2()
+                .rounded_full()
+                .cursor_pointer()
+                .text_color(if mask_on {
+                    tokens.text
+                } else {
+                    tokens.text_muted
+                })
+                .when(mask_on, |d| d.bg(tokens.accent_soft))
+                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                .child(
+                    Icon::new(if mask_on {
+                        IconName::EyeOff
+                    } else {
+                        IconName::Eye
+                    })
+                    .size_4(),
+                )
+                .child(
+                    div()
+                        .typo(Role::Caption, tokens)
+                        .child(Self::xt_mask_label(mask_on)),
+                )
+        }
         .on_click(act_click(&entity, |this, window, cx| {
             this.toggle_mask_data(window, cx)
         }));
@@ -447,6 +469,7 @@ impl MainWindow {
                             .border_color(tokens.border)
                             .child(refresh_button)
                             .child(mask_button)
+                            .child(self.xt_batch_button(tokens, cx))
                             .children(latency_legend)
                             .child(columns_button),
                     ),
@@ -502,6 +525,11 @@ impl MainWindow {
             .size_full()
             .min_w_0()
             .child(header)
+            .children(self.xt_batch_bar(
+                &shown.iter().map(|host| host.id).collect::<Vec<_>>(),
+                tokens,
+                cx,
+            ))
             .child(
                 div()
                     .id("vault-body")
@@ -920,6 +948,7 @@ impl MainWindow {
         let top = h_flex()
             .gap_2p5()
             .items_center()
+            .children(self.xt_batch_checkbox(id, tokens, cx))
             .child(self.favorite_star(id, cx))
             .child(
                 // 连上过、探测出系统的 SSH 主机：发行版图标；否则是协议图标。
@@ -1148,6 +1177,7 @@ impl MainWindow {
                 }
             }))
             .children(self.insert_line(id, false, tokens))
+            .children(self.xt_batch_checkbox(id, tokens, cx))
             .child(self.favorite_star(id, cx))
             .child({
                 // 系统图标独占固定槽，和延迟列分开。

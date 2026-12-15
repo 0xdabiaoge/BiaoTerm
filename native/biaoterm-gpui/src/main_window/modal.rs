@@ -28,6 +28,8 @@ use crate::typography::{Role, Typo as _};
 /// 确认之后要做的事。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConfirmAction {
+    /// 主机页批量删除选中的主机（先确认）。
+    XtDeleteHosts(Vec<i64>),
     DeleteHost(i64),
     DeleteGroup(i64),
     DeleteIdentity(i64),
@@ -684,6 +686,7 @@ impl MainWindow {
         }
         match confirm.action {
             ConfirmAction::DeleteHost(id) => self.do_delete_host(id, window, cx),
+            ConfirmAction::XtDeleteHosts(ids) => self.xt_do_delete_hosts(&ids, window, cx),
             ConfirmAction::DeleteGroup(id) => self.do_delete_group(id, window, cx),
             ConfirmAction::DeleteIdentity(id) => self.do_delete_identity(id, window, cx),
             ConfirmAction::DeleteAiEndpoint(id) => self.do_delete_ai_endpoint(id, window, cx),

@@ -165,6 +165,9 @@ mod quick_json_text;
 mod quick_json_ui;
 mod quick_panel;
 mod quick_save;
+mod xt_layout;
+pub(crate) use xt_layout::SplitShape;
+mod xt_overview;
 // 保存成功会发通知：窗口测试里通知只记进 `test_notices`（只在 debug 的测试里有）。
 #[cfg(test)]
 #[cfg(debug_assertions)]
@@ -427,6 +430,10 @@ pub struct MainWindow {
     pub(super) forward_ui: ForwardUi,
     pub(super) bars: bars::BarUi,
     pub(super) docks: docks::DockState,
+    /// 监控卡片的显示 / 顺序配置（见 `xt_overview`）。
+    pub(super) xt_overview: xt_overview::CardConfig,
+    /// 布局保存 / 恢复、快捷命令悬浮、主机批量选择的状态（见 `xt_layout`）。
+    pub(super) xt: xt_layout::XtState,
     /// 标题栏标签条的溢出 / 滚动状态（V2-U1）。
     pub(super) tab_strip: tab_strip::TabStrip,
     /// 标签拖出窗口 / 拖到别的窗口的状态机（V2-U1 第 7 条，见 `tab_drag`）。
@@ -743,6 +750,8 @@ impl MainWindow {
             proxy_ui,
             forward_ui: ForwardUi::default(),
             bars,
+            xt_overview: xt_overview::CardConfig::default(),
+            xt: xt_layout::XtState::default(),
             docks: docks::DockState::default(),
             tab_strip: tab_strip::TabStrip::default(),
             tab_dragger: crate::tab_drag::Dragger::new(titlebar::BAR_HEIGHT),

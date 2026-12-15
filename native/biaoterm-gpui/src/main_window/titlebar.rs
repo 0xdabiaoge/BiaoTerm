@@ -456,6 +456,8 @@ impl MainWindow {
             .px_2()
             .child(ai)
             .child(files)
+            // 补的分屏按钮（左右 / 上下）和「布局」菜单，只在终端页出现。
+            .children(self.xt_titlebar_tools(tokens, cx))
             .child(
                 div()
                     .ml_1()

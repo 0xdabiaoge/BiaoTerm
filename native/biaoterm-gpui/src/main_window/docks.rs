@@ -297,6 +297,8 @@ pub struct DockState {
     /// 概览面板内容区的滚动位置（驱动脚本截图时把下面的几节滚进视野）。
     pub overview_scroll: ::gpui::ScrollHandle,
     pub net: VecDeque<(f64, f64)>,
+    /// 最近的总 CPU 使用率（监控的「CPU 走势」）。
+    pub cpu: VecDeque<u8>,
     net_host: Option<i64>,
     net_revision: u64,
     /// 跟随终端目录：后台那次探测的结果（主机 id，终端目录）送回来的通道、有没有在探测、上次探测的时间。
@@ -332,6 +334,7 @@ impl Default for DockState {
             overview_live: None,
             overview_scroll: ::gpui::ScrollHandle::new(),
             net: VecDeque::new(),
+            cpu: VecDeque::new(),
             net_host: None,
             net_revision: 0,
             follow_rx: None,
@@ -991,17 +994,25 @@ impl MainWindow {
         self.docks.net = points.into();
         self.docks.net_host = Some(host);
         self.docks.net_revision = revision;
+        self.docks.cpu = [
+            12, 18, 15, 22, 30, 26, 41, 55, 48, 36, 29, 24, 33, 47, 62, 58, 44, 31, 25, 21, 27, 35,
+            42, 38, 30, 22, 19, 24, 28, 26,
+        ]
+        .into_iter()
+        .collect();
     }
 
     /// 状态栏的网速历史（概览面板的曲线）：换了主机就重新记。
     pub(super) fn record_net_history(&mut self) {
         let Some(host) = self.status_host else {
             self.docks.net.clear();
+            self.docks.cpu.clear();
             self.docks.net_host = None;
             return;
         };
         if self.docks.net_host != Some(host) {
             self.docks.net.clear();
+            self.docks.cpu.clear();
             self.docks.net_host = Some(host);
             self.docks.net_revision = 0;
         }
@@ -1014,6 +1025,9 @@ impl MainWindow {
         self.docks.net_revision = status.revision;
         if let Some((rx, tx)) = status.summary.as_ref().and_then(|s| s.net_rate) {
             super::overview::push_net_point(&mut self.docks.net, (rx, tx));
+        }
+        if let Some(cpu) = status.summary.as_ref().and_then(|s| s.stats.cpu_percent) {
+            super::xt_overview::push_cpu_point(&mut self.docks.cpu, cpu);
         }
     }
 
